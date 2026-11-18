@@ -114,13 +114,13 @@ table.mtx td.cell-oth,table.mtx tr:nth-child(even) td.cell-oth,table.mtx tr:hove
         <input id="folderPick" type="file" multiple webkitdirectory directory style="display:none" onchange="filesToBox(event,'listB',true)">
       </div>
       <div class="path-note">只讀檔名，唔會上載。可貼 Explorer「複製為路徑」。2↔3：C 貼「樹號 + 缺陷」，B 用 TG-T0175_Co-dominant branches 呢類對比（略過 Tag／Crown 等）。</div>
-      <div class="hint">支援檔名或完整路徑（含引號）；缺陷相例如 TG-T0201_Wilted.jpg；亦可拖資料夾。1↔2 矩陣：每棵樹最少要有 1 張缺陷相，冇就 Defect 1／樹號標橙。檔名係 <code>Trunk</code>（唔係 <code>Trunk base</code>）會提示，唔會當標準 Trunk base。同一角度大細楷唔一樣（例如 <code>Trunk base</code>／<code>Trunk Base</code>）會列「大細楷唔一致」</div>
+      <div class="hint">支援檔名或完整路徑（含引號）；缺陷相例如 TG-T0201_Wilted.jpg；亦可拖資料夾。1↔2 矩陣：每棵樹最少要有 1 張缺陷相，冇就 Defect 1／樹號標橙。檔名係 <code>Trunk</code>（唔係 <code>Trunk base</code>）會提示，唔會當標準 Trunk base。同一角度大細楷唔一樣（例如 <code>Trunk base</code>／<code>Trunk Base</code>）會列「大細楷唔一致」。缺陷／角度字會同內建官方 description 表對，類似但唔完全一樣會列「類似表內但唔啱」。</div>
     </div>
     <div class="card" id="cardC">
       <label>C Excel（樹號 + 缺陷）</label>
       <textarea id="listC" placeholder="TG-T0175&#9;Co-dominant branches&#10;TG-T0176&#9;Wilted crown&#10;T-2225&#9;Leaning"></textarea>
       <div class="drop" id="dropC">拖 Excel 匯出嘅 .txt／.csv 到此，或 <label style="display:inline;font-weight:700;cursor:pointer;color:#14532d"><input type="file" accept=".txt,.csv,text/plain" onchange="filesToBox(event,'listC',false)">選檔</label></div>
-      <div class="hint">每行「樹號 + 缺陷」（Tab／逗號／空格分隔），例如 <code>TG-T0175&#9;Co-dominant branches</code>。會用樹號對相片，再比 <code>_</code> 後文字；唔使 Tag／Crown 等四張。A／B／C 都會檢查疑似錯字（樹號格式、角度名、缺陷字，例如 AT-O310、Crwon、inc;uded）。相片檔名第一個 <code>_</code> 後面若再提到樹號，而編號方法（補零位數、分隔符、數字位字母 O）同樹號唔同，會當疑似錯字標出；只係大小寫唔同、或格式一樣但棵樹唔喺名單，唔會因為呢項標。欠相片／有 C 無缺陷相可一鍵複製 TSV。</div>
+      <div class="hint">每行「樹號 + 缺陷」（Tab／逗號／空格分隔），例如 <code>TG-T0175&#9;Co-dominant branches</code>。會用樹號對相片，再比 <code>_</code> 後文字；唔使 Tag／Crown 等四張。A／B／C 都會檢查疑似錯字（樹號格式、角度名、缺陷字，例如 AT-O310、Crwon、inc;uded）。相片檔名第一個 <code>_</code> 後面若再提到樹號，而編號方法（補零位數、分隔符、數字位字母 O）同樹號唔同，會當疑似錯字標出；只係大小寫唔同、或格式一樣但棵樹唔喺名單，唔會因為呢項標。欠相片／有 C 無缺陷相可一鍵複製 TSV。類似官方表但唔係表內原文嘅缺陷字會列「類似表內但唔啱」（連建議官方字）。</div>
     </div>
   </div>
   <div id="ffInputs" class="grid" style="display:none">
@@ -168,6 +168,161 @@ table.mtx td.cell-oth,table.mtx tr:nth-child(even) td.cell-oth,table.mtx tr:hove
 <script>
 const NEED = ["Tag", "Whole view", "Trunk base", "Crown"];
 const STD_ANGLES = new Set(["TAG","WHOLE VIEW","WHOLEVIEW","WHOLE","TRUNK BASE","TRUNKBASE","CROWN"]);
+
+/** Official DEFECT_LIST (Defect column, 151 items). Embedded so the tool works offline. See defect-list.xlsx. */
+const OFFICIAL_DEFECTS = [
+  "Abnormal bark crack on branch",
+  "Abnormal bark crack on trunk",
+  "Abnormal leaf size",
+  "Asymmetric crown",
+  "Bee hive",
+  "Bending",
+  "Bird nest",
+  "Borer Frass",
+  "Borer holes",
+  "Branch topped",
+  "Broken branch",
+  "Broken branches",
+  "Bulge",
+  "Burls",
+  "Canker",
+  "Cavity on branch",
+  "Cavity on roots",
+  "Cavity on trunk",
+  "Chlorotic leaves",
+  "Climbers",
+  "Collapsed",
+  "Co-dominant branches",
+  "Co-dominant branches with included bark",
+  "Co-dominant trunks",
+  "Co-dominant trunks with included bark",
+  "Conflict with building",
+  "Conflict with traffic",
+  "Crack",
+  "Crack on branch",
+  "Crack on root",
+  "Crooks",
+  "Cross branches",
+  "Cross trunks",
+  "Crown",
+  "Dead branch",
+  "Dead branch_close up",
+  "Dead branches",
+  "Dead frond",
+  "Dead fronds",
+  "Dead stub",
+  "Dead surface root",
+  "Dead tree",
+  "Dead trunk",
+  "Dead twigs",
+  "Decay on branch",
+  "Decay on roots",
+  "Decay on trunk",
+  "Dehydrated trunk",
+  "Dieback",
+  "Drooping branches",
+  "Epicormics",
+  "Epiphytic plant",
+  "Exposed dead wood on branch",
+  "Exposed dead wood on trunk",
+  "Exposed root",
+  "Fissures on branches",
+  "Fungal fruiting bodies on branch",
+  "Fungal fruiting bodies on root",
+  "Fungal fruiting bodies on trunk",
+  "Fungal fruiting bodies on trunk base",
+  "Fungal fruiting body on branch",
+  "Fungal fruiting body on root",
+  "Fungal fruiting body on trunk",
+  "Fungal fruiting body on trunk base",
+  "Fungi",
+  "Gall",
+  "Galls",
+  "Girdling roots",
+  "Hanger",
+  "Heavy lateral branch",
+  "Imbalanced crown",
+  "Included bark",
+  "Included bark with response growth",
+  "Invisible root flare",
+  "Leader broken",
+  "Leaning",
+  "Leaning due to phototropism",
+  "Leaning with self-correction",
+  "Leaning with staking",
+  "Leaning without root-plate movement",
+  "Lion tailing",
+  "Low live crown ratio",
+  "Main trunk broken",
+  "Mechanical injury",
+  "Minor dead branch",
+  "Minor dieback",
+  "Minor sap flow",
+  "Missing leader",
+  "Multiple trunks",
+  "Narrowing trunk",
+  "No hollow detected",
+  "Old termite track",
+  "On slope",
+  "Overgrown",
+  "Over-extending branch",
+  "Parasitic plant",
+  "Penciling",
+  "Poor health",
+  "Poor taper",
+  "Previous root-plate movement",
+  "Pruning wound on branch",
+  "Pruning wound on trunk",
+  "Reduced crown",
+  "Removed",
+  "Restricted root growth",
+  "Root",
+  "Root plate movement",
+  "Sap flow",
+  "Seasonal defoliation",
+  "Severely sparse foliage",
+  "Sign of borer",
+  "Sign of pest",
+  "Sign of pest infestation",
+  "Sign of Phauda flammans infestation",
+  "Slightly leaning",
+  "Small crown size",
+  "Sparse foliage",
+  "Spiral grain",
+  "Split",
+  "Split on branch",
+  "Split on root",
+  "Stump",
+  "Strangled by ficus seedling",
+  "Sunscald",
+  "Suspected BRRD",
+  "Suspected hollow by sounding test",
+  "Swelling",
+  "Tag",
+  "Tearing wound",
+  "Termite mud tubes",
+  "Termite track",
+  "Termite track live termite",
+  "Topped",
+  "Tree located at drainage channel embankment",
+  "Tree located near hoarding",
+  "Trunk",
+  "Trunk base",
+  "Trunk conflict with railing",
+  "Uprooted",
+  "V-shaped crotch with included bark",
+  "Whole view",
+  "Wilted apical bud",
+  "Wilted crown",
+  "Wilting",
+  "Wilting fronds",
+  "Within construction site",
+  "Wound on branch",
+  "Wound on roots",
+  "Wound on trunk",
+  "Wound on trunk union",
+  "Wound sealed by concrete"
+];
 const JUNK_NAME = /^(thumbs\.db|desktop\.ini|\.ds_store|ehthumbs\.db|icon\r)$/i;
 
 function sortId(a,b){ return String(a).localeCompare(String(b),"en",{numeric:true}); }
@@ -1349,6 +1504,265 @@ function typoDisplayLine(t){
   return s;
 }
 
+
+/** Exact official key: trim, collapse spaces, case-insensitive. Hyphen/underscore kept. */
+function officialExactKey(s){
+  return String(s||"").trim().replace(/\s+/g," ").toLowerCase();
+}
+const OFFICIAL_DEFECT_KEYS = (function(){
+  const m=Object.create(null);
+  OFFICIAL_DEFECTS.forEach(d=>{ m[officialExactKey(d)]=d; });
+  return m;
+})();
+function looseOfficial(s){
+  return String(s||"").toLowerCase()
+    .replace(/[()（）\[\]【】]/g," ")
+    .replace(/[_\/\-]+/g," ")
+    .replace(/[^a-z0-9\u4e00-\u9fff]+/g," ")
+    .replace(/\s+/g," ")
+    .trim();
+}
+const OFFICIAL_DEFECT_BY_LOOSE = (function(){
+  const m=Object.create(null);
+  OFFICIAL_DEFECTS.forEach(d=>{
+    const k=looseOfficial(d);
+    if(k && !m[k]) m[k]=d;
+  });
+  return m;
+})();
+const OFFICIAL_SMALL_WORDS = new Set(["on","of","the","a","an","and","by","to","due","at","in","for","with","from"]);
+function isStdAngleAlias(s){
+  const raw=String(s||"").trim();
+  if(!raw) return false;
+  const u=raw.toUpperCase().replace(/[_\/\-]+/g," ").replace(/\s+/g," ").trim();
+  if(STD_ANGLES.has(u) || NEED.some(n=>n.toUpperCase()===u)) return true;
+  const glued=u.replace(/\s+/g,"");
+  if(glued==="WHOLEVIEW" || glued==="TRUNKBASE") return true;
+  return false;
+}
+function isOfficialExact(s){
+  const k=officialExactKey(s);
+  if(!k) return false;
+  if(OFFICIAL_DEFECT_KEYS[k]) return true;
+  if(isStdAngleAlias(s)) return true;
+  return false;
+}
+function officialCanonical(s){
+  const k=officialExactKey(s);
+  if(OFFICIAL_DEFECT_KEYS[k]) return OFFICIAL_DEFECT_KEYS[k];
+  const l=looseOfficial(s);
+  if(l && OFFICIAL_DEFECT_BY_LOOSE[l]) return OFFICIAL_DEFECT_BY_LOOSE[l];
+  return null;
+}
+function officialContentTokens(s){
+  return looseOfficial(s).split(" ").filter(t=>t && !OFFICIAL_SMALL_WORDS.has(t));
+}
+function officialTokensMatch(a,b){
+  return isPluralOnlyDiff(a,b) || lettersKey(a)===lettersKey(b);
+}
+function officialCoreTokensEqual(a,official){
+  // Only drop small words that the official phrase itself uses (e.g. missing "on").
+  // Do not drop actual "with" to shrink "with included bark" into "Included bark".
+  const officialHas=new Set(looseOfficial(official).split(" ").filter(t=>OFFICIAL_SMALL_WORDS.has(t)));
+  const ta=looseOfficial(a).split(" ").filter(t=>t && !(OFFICIAL_SMALL_WORDS.has(t) && officialHas.has(t)));
+  const tb=officialContentTokens(official);
+  if(!ta.length || !tb.length || ta.length!==tb.length) return false;
+  return ta.every((t,i)=>officialTokensMatch(t, tb[i]));
+}
+function officialTokensPluralCompatible(a,b){
+  const ta=looseOfficial(a).split(" ").filter(Boolean);
+  const tb=looseOfficial(b).split(" ").filter(Boolean);
+  if(!ta.length || ta.length!==tb.length) return false;
+  return ta.every((t,i)=>officialTokensMatch(t, tb[i]));
+}
+function typoCorrectOfficialPhrase(text){
+  let s=String(text||"");
+  if(!s.trim()) return s;
+  for(const entry of DEFECT_PHRASE_TYPO_MAP){
+    const re=new RegExp(entry.re.source, entry.re.flags);
+    s=s.replace(re, entry.suggestion);
+  }
+  if(isOfficialExact(s)) return s;
+  const tokens=s.match(/[A-Za-z][A-Za-z;:`'´\-]*/g)||[];
+  for(const tok of tokens){
+    if(isOfficialExact(tok)) continue;
+    let sug="";
+    const low=tok.toLowerCase();
+    if(DEFECT_TYPO_MAP[low]) sug=DEFECT_TYPO_MAP[low];
+    else{
+      const hits=findTyposInText(tok);
+      if(hits.length===1 && hits[0].suggestion) sug=hits[0].suggestion;
+    }
+    if(!sug || sug.toLowerCase()===low) continue;
+    if(isOfficialExact(sug) && isOfficialExact(tok)) continue;
+    s=s.replace(tok, matchTokenCase(tok, sug));
+  }
+  return s;
+}
+function officialTokenWiseClose(a,b){
+  const ta=looseOfficial(a).split(" ").filter(Boolean);
+  const tb=looseOfficial(b).split(" ").filter(Boolean);
+  if(!ta.length || ta.length!==tb.length) return false;
+  return ta.every((t,i)=>{
+    const u=tb[i];
+    if(officialTokensMatch(t,u)) return true;
+    if(DEFECT_TYPO_MAP[t] && officialTokensMatch(DEFECT_TYPO_MAP[t], u)) return true;
+    const ak=lettersKey(t), ok=lettersKey(u);
+    if(ak.length>=4 && ok.length>=3 && editDistance1(ak, ok)===1) return true;
+    return false;
+  });
+}
+/** Lower score = closer. null = not similar enough. */
+function officialSimilarityScore(actual, corrected, official){
+  const oExact=officialExactKey(official);
+  if(officialExactKey(actual)===oExact) return null;
+  if(officialExactKey(corrected)===oExact) return 1;
+  const aLoose=looseOfficial(corrected);
+  const oLoose=looseOfficial(official);
+  if(aLoose && aLoose===oLoose) return 2;
+  if(lettersKey(corrected) && lettersKey(corrected)===lettersKey(official)) return 2;
+  if(officialTokensPluralCompatible(corrected, official) || officialTokensPluralCompatible(actual, official)) return 3;
+  if(officialCoreTokensEqual(corrected, official) || officialCoreTokensEqual(actual, official)) return 4;
+  const ak=lettersKey(corrected), ok=lettersKey(official);
+  if(ak.length>=4 && ok.length>=4){
+    if(editDistance1(ak, ok)===1) return 5;
+    if(ak.length>=6){
+      const d=damerauLevenshtein(ak, ok, 2);
+      if(d===1) return 5;
+      if(d===2 && isDist2SwapOrDouble(ak, ok)) return 6;
+    }
+  }
+  if(officialTokenWiseClose(corrected, official) || officialTokenWiseClose(actual, official)) return 7;
+  return null;
+}
+function officialsContainingLoose(fragment){
+  const f=looseOfficial(fragment);
+  if(!f) return [];
+  return OFFICIAL_DEFECTS.filter(o=>{
+    const L=looseOfficial(o);
+    if(!L) return false;
+    if(L===f) return true;
+    return (" "+L+" ").indexOf(" "+f+" ")>=0;
+  });
+}
+function uniqueOfficialContaining(corrected){
+  const actualToks=looseOfficial(corrected).split(" ").filter(Boolean);
+  const core=actualToks.filter(t=>!OFFICIAL_SMALL_WORDS.has(t));
+  if(!core.length) return null;
+  const hits=[];
+  OFFICIAL_DEFECTS.forEach(o=>{
+    const oToks=looseOfficial(o).split(" ").filter(Boolean);
+    const oCore=officialContentTokens(o);
+    if(!oCore.length) return;
+    // Every actual token (including "with") must appear in the official phrase
+    const allIn=actualToks.every(t=>oToks.some(u=>officialTokensMatch(t,u)));
+    if(!allIn) return;
+    if(oCore.length-core.length<=1 && oCore.length>=core.length) hits.push(o);
+  });
+  if(hits.length===1) return hits[0];
+  return null;
+}
+function phraseMapFired(actual, corrected){
+  const a=String(actual||""), c=String(corrected||"");
+  if(a===c) return false;
+  for(const entry of DEFECT_PHRASE_TYPO_MAP){
+    const re=new RegExp(entry.re.source, entry.re.flags);
+    if(re.test(a)) return true;
+  }
+  return false;
+}
+function officialFromSubstring(fragment, allowMultiple){
+  const f=looseOfficial(fragment);
+  const toks=f.split(" ").filter(Boolean);
+  if(!f) return null;
+  if(toks.length<2 && f.length<8) return null;
+  if(toks.length===1 && OFFICIAL_SMALL_WORDS.has(toks[0])) return null;
+  const hits=officialsContainingLoose(fragment);
+  if(!hits.length) return null;
+  if(hits.length===1) return hits[0];
+  if(allowMultiple){
+    // Official list order (e.g. within included bark → first "with included bark" phrase)
+    return hits[0];
+  }
+  return null;
+}
+/** If similar to an official description but not an exact (case-insensitive, collapsed-space) hit, return official wording; else null. */
+function suggestOfficialDesc(actual){
+  const raw=String(actual||"").trim().replace(/\s+/g," ");
+  if(!raw) return null;
+  if(isOfficialExact(raw)) return null;
+  const corrected=typoCorrectOfficialPhrase(raw);
+  if(isOfficialExact(corrected) && officialExactKey(corrected)!==officialExactKey(raw)){
+    return officialCanonical(corrected) || corrected;
+  }
+  let best=null, bestScore=99, bestIdx=9999;
+  for(let i=0;i<OFFICIAL_DEFECTS.length;i++){
+    const o=OFFICIAL_DEFECTS[i];
+    const sc=officialSimilarityScore(raw, corrected, o);
+    if(sc==null) continue;
+    if(sc<bestScore || (sc===bestScore && o.length< (best?best.length:1e9)) || (sc===bestScore && o.length===(best?best.length:0) && i<bestIdx)){
+      best=o; bestScore=sc; bestIdx=i;
+    }
+  }
+  if(best) return best;
+  const allowMulti=phraseMapFired(raw, corrected);
+  const sub=officialFromSubstring(corrected, allowMulti) || officialFromSubstring(raw, allowMulti);
+  if(sub) return sub;
+  const uniq=uniqueOfficialContaining(corrected) || uniqueOfficialContaining(raw);
+  if(uniq && !isOfficialExact(raw)) return uniq;
+  return null;
+}
+/** Split a suffix / Excel cell into defect units (commas; keep official underscore phrases together). */
+function officialDescUnits(text){
+  const parts=splitDefectParts(text);
+  const units=[];
+  const pushPart=p=>{
+    const s=String(p||"").trim();
+    if(!s) return;
+    if(isOfficialExact(s) || suggestOfficialDesc(s)){ units.push(s); return; }
+    const bits=s.split(/_+/).map(x=>x.trim()).filter(Boolean);
+    if(bits.length>1 && bits.every(b=>isOfficialExact(b) || suggestOfficialDesc(b))){
+      bits.forEach(b=>units.push(b));
+      return;
+    }
+    units.push(s);
+  };
+  if(!parts.length) pushPart(text);
+  else parts.forEach(pushPart);
+  return units;
+}
+function officialNearDisplayLine(r){
+  const src=r.side==="C"
+    ? ((r.source||r.actual||"")+"（C）")
+    : ((r.source||"")+"（B）");
+  return (r.id||"—")+"  |  "+(r.actual||"")+"  |  "+(r.suggestion||"")+"  |  "+src;
+}
+function collectOfficialNear(P, excel){
+  const rows=[], seen=new Set();
+  const push=(id, actual, side, source)=>{
+    officialDescUnits(actual).forEach(part=>{
+      const sug=suggestOfficialDesc(part);
+      if(!sug) return;
+      const k=[id||"", officialExactKey(part), officialExactKey(sug), side||"", String(source||"")].join("\0");
+      if(seen.has(k)) return;
+      seen.add(k);
+      rows.push({id:id||"", actual:part, suggestion:sug, side:side||"", source:source||""});
+    });
+  };
+  ((P&&P.items)||[]).forEach(it=>{
+    if(!it || !it.id) return;
+    const suf=photoSuffix(it.line, it.id);
+    if(suf) push(it.id, suf, "B", it.line);
+  });
+  (excel||[]).forEach(r=>{
+    if(!r || !r.defect) return;
+    push(r.id||"", r.defect, "C", r.raw||r.defect);
+  });
+  rows.sort((a,b)=>sortId(a.id,b.id)||sortId(a.actual,b.actual)||sortId(a.source,b.source)||String(a.side).localeCompare(b.side));
+  return rows;
+}
+
+
 function rowsToTSV(rows){
   return (rows||[]).map(r=>r.map(c=>String(c).replace(/\t/g," ").replace(/\r?\n/g," ")).join("\t")).join("\n");
 }
@@ -1413,6 +1827,16 @@ function copyOnlyA(){ const rows=buildOnlyATSV(); copyToClipboard(rowsToTSV(rows
 function copyNoDefectPhoto(){ const rows=buildNoDefectPhotoTSV(); copyToClipboard(rowsToTSV(rows), Math.max(0,rows.length-1)); }
 function copyMismatch(){ const rows=buildMismatchTSV(); copyToClipboard(rowsToTSV(rows), Math.max(0,rows.length-1)); }
 function copyTypos(){ const rows=buildTyposTSV(); copyToClipboard(rowsToTSV(rows), Math.max(0,rows.length-1)); }
+
+function buildOfficialNearTSV(){
+  if(!last) run();
+  const rows=[["樹號","實際字","建議官方字","來源","檔名／原文"]];
+  (last.officialNear||[]).forEach(r=>{
+    rows.push([r.id||"", r.actual||"", r.suggestion||"", r.side||"", r.source||""]);
+  });
+  return rows;
+}
+function copyOfficialNear(){ const rows=buildOfficialNearTSV(); copyToClipboard(rowsToTSV(rows), Math.max(0,rows.length-1)); }
 function buildBareTrunkTSV(){
   if(!last) run();
   const rows=[["樹號","提示","檔名"]];
@@ -1654,12 +2078,13 @@ function renderDefect(D){
     return `${o.id}  |  C: ${o.excel||"—"}  |  B_後: ${ph}`;
   };
   let html=`<div class="card"><h3 class="info">2↔3 結果（B 相片 ↔ C Excel）</h3>
-    <p class="hint">C 每行「樹號 + 缺陷」用樹號對 B；再比相片 <code>_</code> 後文字（正規化後須完全一致：大小寫／標點／空格／底線可忽略；單複數唔同就算唔啱；C 多個缺陷可用逗號寫喺同一格，或同一樹號多行；合併後須同 B 各張一一對上）。若 C 無樹號，退回同 A 次序對。勾選時略過 Tag／Whole view／Trunk base／Crown。A／B／C 都會檢查疑似錯字。檔名只寫 Trunk（唔係 Trunk base）會提示。同一角度大細楷唔一樣（例如 Trunk base／Trunk Base）會列喺「大細楷唔一致」。</p>
+    <p class="hint">C 每行「樹號 + 缺陷」用樹號對 B；再比相片 <code>_</code> 後文字（正規化後須完全一致：大小寫／標點／空格／底線可忽略；單複數唔同就算唔啱；C 多個缺陷可用逗號寫喺同一格，或同一樹號多行；合併後須同 B 各張一一對上）。若 C 無樹號，退回同 A 次序對。勾選時略過 Tag／Whole view／Trunk base／Crown。A／B／C 都會檢查疑似錯字。檔名只寫 Trunk（唔係 Trunk base）會提示。同一角度大細楷唔一樣（例如 Trunk base／Trunk Base）會列喺「大細楷唔一致」。類似官方 description 但唔係表內原文會列「類似表內但唔啱」。</p>
     <p class="hint">C 樹號 ${D.treeCount}　／　C 行 ${D.excelCount}　／　${D.pairedById?'按樹號對':'按次序對'}${(!D.pairedById && D.treeCount!==D.excelCount)?' <b class="miss">行數唔同</b>':''}</p>
   </div><div class="grid">`;
   html+=box("對上（B 嘅 _後 = C 嘅缺陷）","ok", D.matched.map(line));
   html+=box("唔啱（C 有字但同 B 唔同）","miss", D.mismatch.map(line), "copyMismatch()");
   html+=box("疑似錯字","warn", (D.typos||[]).map(typoDisplayLine), "copyTypos()");
+  html+=box("類似表內但唔啱","warn", (D.officialNear||[]).map(officialNearDisplayLine), "copyOfficialNear()");
   html+=box("提示：Trunk ≠ Trunk base","warn", D.bareTrunk||[], "copyBareTrunk()");
   html+=box("大細楷唔一致","warn", D.caseInconsistent||[], "copyCaseInconsistent()");
   html+=box("C 空白／無缺陷字（有樹號／有相）","miss", (D.blankExcel||[]).map(line));
@@ -1992,10 +2417,12 @@ function run(){
     }
     P.trees.forEach(id=>{ if(!mtxList.includes(id)) mtxList.push(id); });
     const typos=collectAllTypos(A, P, excel, slash);
+    const officialNear=collectOfficialNear(P, excel);
     defect.typos=typos;
+    defect.officialNear=officialNear;
     defect.bareTrunk=P.bareTrunk||[];
     defect.caseInconsistent=P.caseInconsistent||[];
-    last={mode:"defect", A,P,excel,checkList:mtxList,onlyA,onlyP,defect,typos,complete:[],incomplete:[],showUnknown,showFmt};
+    last={mode:"defect", A,P,excel,checkList:mtxList,onlyA,onlyP,defect,typos,officialNear,complete:[],incomplete:[],showUnknown,showFmt};
     const noU=(P.noUnderscore||[]).length;
     const blankN=(defect.blankExcel||[]).length;
     const typoN=typos.length;
@@ -2005,6 +2432,7 @@ function run(){
       <div class="kpi"><b>${defect.matched.length}</b><span>對上</span></div>
       <div class="kpi"><b>${defect.mismatch.length}</b><span>唔啱</span></div>
       <div class="kpi"><b>${typoN}</b><span>疑似錯字</span></div>
+      <div class="kpi"><b>${officialNear.length}</b><span>類似表內</span></div>
       <div class="kpi"><b>${(P.bareTrunk||[]).length}</b><span>Trunk≠base</span></div>
       <div class="kpi"><b>${blankN}</b><span>C 空白</span></div>
       <div class="kpi"><b>${defect.noPhoto.length}</b><span>有 C 無缺陷相</span></div>
@@ -2015,7 +2443,7 @@ function run(){
     renderMatrix(mtxList, P, {defectMode:true, excel});
     renderDefect(defect);
     renderDiff({onlyA,onlyP,P,A});
-    renderLists({complete:[],incomplete:[],onlyA,onlyP,P,A,showUnknown,checkList:mtxList,typos});
+    renderLists({complete:[],incomplete:[],onlyA,onlyP,P,A,showUnknown,checkList:mtxList,typos,officialNear});
     // keep rename/fmt quiet unless asked
     const pr=document.getElementById("p-rename"); if(pr) pr.innerHTML="";
     const pf=document.getElementById("p-fmt"); if(pf) pf.innerHTML="";
@@ -2038,7 +2466,8 @@ function run(){
     else complete.push({id,have,extras:rec.extras,files:rec.files,byNeed:rec.byNeed});
   }
   const typos=collectAllTypos(A, P, excel, slash);
-  last={mode:"four", A,P,excel,complete,incomplete,onlyA,onlyP,checkList,showUnknown,showFmt,defect:null,typos};
+  const officialNear=collectOfficialNear(P, excel);
+  last={mode:"four", A,P,excel,complete,incomplete,onlyA,onlyP,checkList,showUnknown,showFmt,defect:null,typos,officialNear};
   const noU=(P.noUnderscore||[]).length;
   document.getElementById("kpis").innerHTML=`
     <div class="kpi"><b>${A.uniq.length}</b><span>A 樹數</span></div>
@@ -2047,6 +2476,7 @@ function run(){
     <div class="kpi"><b>${onlyP.length}</b><span>只在 B（相片）</span></div>
     <div class="kpi"><b>${incomplete.length}</b><span>欠相片</span></div>
     <div class="kpi"><b>${typos.length}</b><span>疑似錯字</span></div>
+    <div class="kpi"><b>${officialNear.length}</b><span>類似表內</span></div>
     <div class="kpi"><b>${(P.bareTrunk||[]).length}</b><span>Trunk≠base</span></div>
     <div class="kpi"><b>${noU}</b><span>樹號後無 _</span></div>`;
   warnNoUnderscore(P);
@@ -2054,7 +2484,7 @@ function run(){
   renderMatrix(checkList, P, {defectMode:false});
   renderDefect(null);
   renderDiff({onlyA,onlyP,P,A});
-  renderLists({complete,incomplete,onlyA,onlyP,P,A,showUnknown,checkList,typos});
+  renderLists({complete,incomplete,onlyA,onlyP,P,A,showUnknown,checkList,typos,officialNear});
   const pr=document.getElementById("p-rename"); if(pr) pr.innerHTML="";
   const pf=document.getElementById("p-fmt"); if(pf) pf.innerHTML="";
   renderFolders(null);
@@ -2179,6 +2609,7 @@ function renderLists(S){
   const typoLines=(S.typos||[]).map(typoDisplayLine);
   html+='<div class="grid" style="margin-top:12px">';
   html+=box("疑似錯字","warn", typoLines, "copyTypos()");
+  html+=box("類似表內但唔啱","warn", (S.officialNear||[]).map(officialNearDisplayLine), "copyOfficialNear()");
   html+=box("提示：Trunk ≠ Trunk base","warn", (S.P&&S.P.bareTrunk)||[], "copyBareTrunk()");
   html+=box("大細楷唔一致","warn", (S.P&&S.P.caseInconsistent)||[], "copyCaseInconsistent()");
   html+="</div>";
@@ -2529,6 +2960,7 @@ function exportExcel(){
     sheets.push({name:"矩陣", rows:matrixRowsFromLast()});
     sheets.push({name:"唔啱", rows:buildMismatchTSV()});
     sheets.push({name:"疑似錯字", rows:buildTyposTSV()});
+    sheets.push({name:"類似表內但唔啱", rows:buildOfficialNearTSV()});
     sheets.push({name:"Trunk≠base", rows:buildBareTrunkTSV()});
     sheets.push({name:"大細楷", rows:buildCaseInconsistentTSV()});
     sheets.push({name:"有C無缺陷相", rows:buildNoDefectPhotoTSV()});
@@ -2551,6 +2983,7 @@ function exportExcel(){
     sheets.push({name:"Trunk≠base", rows:buildBareTrunkTSV()});
     sheets.push({name:"大細楷", rows:buildCaseInconsistentTSV()});
     sheets.push({name:"疑似錯字", rows:buildTyposTSV()});
+    sheets.push({name:"類似表內但唔啱", rows:buildOfficialNearTSV()});
     if(last.showUnknown && last.P){
       if((last.P.unknown||[]).length) sheets.push({name:"無法抽樹號", rows:linesToSheet(["檔名"], last.P.unknown)});
       if((last.P.noUnderscore||[]).length) sheets.push({name:"樹號後無_", rows:linesToSheet(["內容"], last.P.noUnderscore)});

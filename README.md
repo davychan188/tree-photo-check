@@ -69,6 +69,7 @@
 - 數字後格式差異時，可勾選將少數寫法改成多數（預設標準四張），再下載 CSV / BAT
 - 過濾 `Thumbs.db`、`._*`、`.DS_Store`、重複副檔名
 - 分開統計 JPG / HEIC
+- 檢查後會對內建官方缺陷 description 表（`defect-list.xlsx`／`OFFICIAL_DEFECTS`，離線可用）：類似但唔係表內原文會列「類似表內但唔啱」，並一併匯出 Excel
 
 ## GitHub Pages
 
