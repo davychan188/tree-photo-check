@@ -860,6 +860,7 @@ const DEFECT_TYPO_MAP = {
   "supressed":"suppressed","suppresed":"suppressed",
   "splitted":"split","splited":"split",
   "tapper":"taper",
+  "spa":"sap",
   "embeded":"embedded","embededd":"embedded",
   "trnk":"trunk","trunck":"trunk","truk":"trunk",
   "crowm":"crown","cown":"crown",
@@ -883,6 +884,7 @@ const DEFECT_ALLOWLIST = new Set([
   "multiple","broken","cavity","cavities","crack","cracks","split","splits","deadwood",
   "epicormic","girdling","root","roots","soil","canopy","dieback","hanging","crossing",
   "suppressed","bending","crooked","asymmetric","imbalanced","includedbark",
+  "sap","flow",
   "codominanttrunks","codominantbranches","with","and","on","of","the","a","an"
 ].map(s=>s.toLowerCase()));
 
@@ -1026,7 +1028,8 @@ function knownWord(s){
 }
 /** Multi-word defect phrase typos (checked before per-token scan). Do not put bare "within"→"with" here — "Within construction site" is valid. */
 const DEFECT_PHRASE_TYPO_MAP = [
-  {re:/\bwithin\s+included\s+bark\b/gi, suggestion:"with included bark", reason:"常見錯字"}
+  {re:/\bwithin\s+included\s+bark\b/gi, suggestion:"with included bark", reason:"常見錯字"},
+  {re:/\bspa\s+flow\b/gi, suggestion:"Sap flow", reason:"常見錯字"}
 ];
 
 /** Find suspected typos in one defect string. Returns [{word, suggestion, reason}]. */
@@ -1042,17 +1045,20 @@ function findTyposInText(text){
     found.push({word, suggestion, reason});
   };
   // Phrase-level typos first (e.g. within included bark → with included bark)
+  const phraseCovered=new Set();
   for(const entry of DEFECT_PHRASE_TYPO_MAP){
     const re=new RegExp(entry.re.source, entry.re.flags);
     let m;
     while((m=re.exec(s))){
       push(m[0], entry.suggestion, entry.reason||"常見錯字");
+      (m[0].match(/[A-Za-z][A-Za-z;:`'´\-]*/g)||[]).forEach(t=>phraseCovered.add(t.toLowerCase()));
     }
   }
   // tokens: keep mid-word ;:`'´ and hyphens
   const tokens=s.match(/[A-Za-z][A-Za-z;:`'´\-]*/g)||[];
   for(const tok of tokens){
     const low=tok.toLowerCase();
+    if(phraseCovered.has(low)) continue;
     // 1) Mid-word punctuation
     const mid=tok.match(/^([A-Za-z]{2,})([;:`'´])([A-Za-z]{2,})$/);
     if(mid){
@@ -1078,7 +1084,22 @@ function findTyposInText(text){
       continue;
     }
     const key=lettersKey(tok);
-    if(key.length<4) continue;
+    if(key.length<4){
+      // 3-letter official tokens (spa→sap): general typo scan starts at 4 letters
+      if(key.length===3 && !allowlistHasToken(tok)){
+        const shorts=new Set();
+        OFFICIAL_DEFECTS.forEach(d=>{
+          officialContentTokens(d).forEach(t=>{ if(t.length===3) shorts.add(t); });
+        });
+        for(const w of shorts){
+          if(editDistance1(key, w)===1){
+            push(tok, matchTokenCase(tok, w), "疑似錯字");
+            break;
+          }
+        }
+      }
+      continue;
+    }
     // Exact allowlist (or accepted plural listed in allowlist) → skip
     if(allowlistHasToken(tok) || allowlistHasToken(key)) continue;
     // 2b) Irregular fake past participle: splitted → split
@@ -1608,7 +1629,7 @@ function officialTokenWiseClose(a,b){
     if(officialTokensMatch(t,u)) return true;
     if(DEFECT_TYPO_MAP[t] && officialTokensMatch(DEFECT_TYPO_MAP[t], u)) return true;
     const ak=lettersKey(t), ok=lettersKey(u);
-    if(ak.length>=4 && ok.length>=3 && editDistance1(ak, ok)===1) return true;
+    if(ak.length>=3 && ok.length>=3 && editDistance1(ak, ok)===1) return true;
     return false;
   });
 }
