@@ -861,6 +861,7 @@ const DEFECT_TYPO_MAP = {
   "splitted":"split","splited":"split",
   "tapper":"taper",
   "spa":"sap",
+  "treebase":"Trunk base",
   "embeded":"embedded","embededd":"embedded",
   "trnk":"trunk","trunck":"trunk","truk":"trunk",
   "crowm":"crown","cown":"crown",
@@ -1029,7 +1030,8 @@ function knownWord(s){
 /** Multi-word defect phrase typos (checked before per-token scan). Do not put bare "within"→"with" here — "Within construction site" is valid. */
 const DEFECT_PHRASE_TYPO_MAP = [
   {re:/\bwithin\s+included\s+bark\b/gi, suggestion:"with included bark", reason:"常見錯字"},
-  {re:/\bspa\s+flow\b/gi, suggestion:"Sap flow", reason:"常見錯字"}
+  {re:/\bspa\s+flow\b/gi, suggestion:"Sap flow", reason:"常見錯字"},
+  {re:/\btree[\s_\-]+base\b/gi, suggestion:"Trunk base", reason:"常見錯字"}
 ];
 
 /** Find suspected typos in one defect string. Returns [{word, suggestion, reason}]. */
@@ -1169,7 +1171,8 @@ function suggestNeedFromSuffix(suf){
     "wholeveiw":"Whole view","wholveview":"Whole view","whole viwe":"Whole view","hole view":"Whole view",
     "whole vieww":"Whole view","whoel view":"Whole view",
     "trunk bse":"Trunk base","trunk bas":"Trunk base","trunck base":"Trunk base","trunk baes":"Trunk base",
-    "truk base":"Trunk base","trnk base":"Trunk base","trunk bass":"Trunk base","trunk bace":"Trunk base"
+    "truk base":"Trunk base","trnk base":"Trunk base","trunk bass":"Trunk base","trunk bace":"Trunk base",
+    "tree base":"Trunk base","treebase":"Trunk base"
   };
   if(map[key]) return map[key];
   if(map[keyNoSpace]) return map[keyNoSpace];
@@ -1178,7 +1181,8 @@ function suggestNeedFromSuffix(suf){
     crwon:"Crown",crowm:"Crown",corwn:"Crown",cown:"Crown",crwn:"Crown",crowwn:"Crown",
     tga:"Tag",taq:"Tag",
     wholeveiw:"Whole view",whloeview:"Whole view",woleview:"Whole view",wholeviwe:"Whole view",whoelview:"Whole view",
-    trunkbse:"Trunk base",trunkbas:"Trunk base",trunckbase:"Trunk base",trukbase:"Trunk base",trnkbase:"Trunk base",trunkbaes:"Trunk base"
+    trunkbse:"Trunk base",trunkbas:"Trunk base",trunckbase:"Trunk base",trukbase:"Trunk base",trnkbase:"Trunk base",trunkbaes:"Trunk base",
+    treebase:"Trunk base"
   };
   if(byLetters[lk]) return byLetters[lk];
   const hits=[];
