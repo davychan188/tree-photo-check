@@ -871,8 +871,7 @@ const DEFECT_TYPO_MAP = {
   "dehydratd":"dehydrated","dehydated":"dehydrated","dehyrdated":"dehydrated",
   "mulitple":"multiple","mutiple":"multiple","multipel":"multiple",
   "broekn":"broken","borken":"broken","breoken":"broken",
-  "woond":"wound","woud":"wound","wund":"wound",
-  "epicormics":"epicormic"
+  "woond":"wound","woud":"wound","wund":"wound"
 };
 
 /** Common defect tokens (incl. plurals) — used by edit-distance suggestion.
@@ -883,7 +882,7 @@ const DEFECT_ALLOWLIST = new Set([
   "sparse","foliage","included","bark","codominant","co-dominant","dominant","dominants",
   "branches","branch","fungal","fruiting","body","bodies","dehydrated","dead","wood",
   "multiple","broken","cavity","cavities","crack","cracks","split","splits","deadwood",
-  "epicormic","girdling","root","roots","soil","canopy","dieback","hanging","crossing",
+  "epicormic","epicormics","girdling","root","roots","soil","canopy","dieback","hanging","crossing",
   "suppressed","bending","crooked","asymmetric","imbalanced","includedbark",
   "sap","flow",
   "codominanttrunks","codominantbranches","with","and","on","of","the","a","an"
@@ -1038,6 +1037,8 @@ const DEFECT_PHRASE_TYPO_MAP = [
 function findTyposInText(text){
   const s=String(text||"");
   if(!s.trim()) return [];
+  // Exact official descriptions (case-insensitive, collapsed space) are never typo hits.
+  if(isOfficialExact(s)) return [];
   const found=[];
   const seen=new Set();
   const push=(word, suggestion, reason)=>{
@@ -1080,6 +1081,9 @@ function findTyposInText(text){
       push(tok, matchTokenCase(tok, suggestion), "字中間有 "+bad);
       continue;
     }
+    // Official wording (exact description or official content token) is not a typo.
+    // Check before the typo map so official terms cannot be "corrected" to a lemma.
+    if(isOfficialExact(tok) || isOfficialKnownToken(tok)) continue;
     // 2) Known misspellings map
     if(DEFECT_TYPO_MAP[low]){
       push(tok, matchTokenCase(tok, DEFECT_TYPO_MAP[low]), "常見錯字");
@@ -1111,8 +1115,8 @@ function findTyposInText(text){
       continue;
     }
     // 3) Damerau-Levenshtein distance 1 (sub/ins/del/adjacent transposition)
-    //    Do not skip plural-only here: accepted plurals are already in the allowlist;
-    //    unlisted plurals of technical terms (e.g. Epicormics) should be flagged.
+    //    Do not skip plural-only here: accepted / official plurals are already skipped;
+    //    unlisted plurals of technical terms may still be flagged.
     const hits1=[];
     for(const w of DEFECT_ALLOWLIST){
       const wk=lettersKey(w);
@@ -1581,6 +1585,27 @@ function officialCanonical(s){
 }
 function officialContentTokens(s){
   return looseOfficial(s).split(" ").filter(t=>t && !OFFICIAL_SMALL_WORDS.has(t));
+}
+/** Official wording keys (lowercase, hyphen kept). Do not add lettersKey forms:
+ *  "Co-dominant" must stay distinct from typo-map "codominant" → "co-dominant". */
+const OFFICIAL_TOKEN_KEYS = (function(){
+  const s=new Set();
+  const add=t=>{
+    if(!t) return;
+    s.add(String(t).toLowerCase());
+  };
+  OFFICIAL_DEFECTS.forEach(d=>{
+    add(officialExactKey(d));
+    officialContentTokens(d).forEach(add);
+    // Keep hyphenated official tokens (e.g. V-shaped) intact; looseOfficial splits them.
+    (String(d).match(/[A-Za-z][A-Za-z;:`'´\-]*/g)||[]).forEach(add);
+  });
+  return s;
+})();
+function isOfficialKnownToken(tok){
+  if(!tok) return false;
+  if(isOfficialExact(tok)) return true;
+  return OFFICIAL_TOKEN_KEYS.has(String(tok).toLowerCase());
 }
 function officialTokensMatch(a,b){
   return isPluralOnlyDiff(a,b) || lettersKey(a)===lettersKey(b);
