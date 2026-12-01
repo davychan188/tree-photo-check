@@ -38,7 +38,12 @@ const {
   parseTrees,
   parseExcelLines,
   suggestOfficialDesc,
-  isOfficialExact
+  isOfficialExact,
+  isOfficialPItem,
+  resolveOfficialName,
+  officialPFlags,
+  listTreesMissingP,
+  treeHasOfficialP
 } = context;
 
 let failed = 0;
@@ -188,7 +193,9 @@ const RENAMES = [
   ["Leader broken", "Broken leader"],
   ["Branch topped", "Topped branch"],
   ["Trunk conflict with railing", "Trunk in conflict with railing"],
-  ["Termite track live termite", "Termite track with live termite"]
+  ["Termite track live termite", "Termite track with live termite"],
+  ["Burls", "Burl"],
+  ["Exposed root", "Exposed roots"]
 ];
 RENAMES.forEach(([oldName, official]) => {
   assert("old name not exact official: " + oldName, !isOfficialExact(oldName));
@@ -240,6 +247,97 @@ assert("Bee hive typo suggests Beehive", findTyposInText("Bee hive").some((x) =>
 h = findTyposInText("Beehivve");
 assert("Beehivve still typo or near official", h.length > 0 || suggestOfficialDesc("Beehivve") === "Beehive", JSON.stringify(h) + " sug=" + suggestOfficialDesc("Beehivve"));
 assert("Beehivve suggests Beehive", suggestOfficialDesc("Beehivve") === "Beehive" || (suggestionFor(h, "Beehivve") || "").toLowerCase() === "beehive", "sug=" + suggestOfficialDesc("Beehivve") + " " + JSON.stringify(h));
+
+
+// Official P flags: exact official only; typo / near-match / standard angles do not count
+assert("Burl official exact", isOfficialExact("Burl"));
+assert("Exposed roots official exact", isOfficialExact("Exposed roots"));
+assert("Burls not official exact", !isOfficialExact("Burls"));
+assert("Exposed root not official exact", !isOfficialExact("Exposed root"));
+assert("resolveOfficialName Cavity_on_trunk", resolveOfficialName("Cavity_on_trunk") === "Cavity on trunk");
+assert("isOfficialPItem Cavity on trunk", isOfficialPItem("Cavity on trunk"));
+assert("isOfficialPItem Cavity_on_trunk", isOfficialPItem("Cavity_on_trunk"));
+assert("isOfficialPItem Dead branch false", !isOfficialPItem("Dead branch"));
+assert("isOfficialPItem Epicormics false", !isOfficialPItem("Epicormics"));
+assert("isOfficialPItem Beehive false", !isOfficialPItem("Beehive"));
+assert("isOfficialPItem Crossing trunks", isOfficialPItem("Crossing trunks"));
+assert("isOfficialPItem Crossing trunk false", !isOfficialPItem("Crossing trunk"));
+assert("isOfficialPItem Tag false", !isOfficialPItem("Tag"));
+assert("isOfficialPItem Whole view false", !isOfficialPItem("Whole view"));
+assert("isOfficialPItem Trunk base false", !isOfficialPItem("Trunk base"));
+assert("isOfficialPItem Crown false", !isOfficialPItem("Crown"));
+assert("isOfficialPItem typo Burls false", !isOfficialPItem("Burls"));
+assert("isOfficialPItem typo Exposed root false", !isOfficialPItem("Exposed root"));
+assert("officialPFlags Cavity on trunk structure", officialPFlags("Cavity on trunk").structure === true && officialPFlags("Cavity on trunk").health === false && officialPFlags("Cavity on trunk").form === false);
+
+const pAudit = vm.runInContext(`(function(){
+  let h=0,s=0,f=0,any=0;
+  OFFICIAL_DEFECTS.forEach(d=>{
+    const p=OFFICIAL_DEFECT_P[d]||"";
+    if(p.indexOf("H")>=0) h++;
+    if(p.indexOf("S")>=0) s++;
+    if(p.indexOf("F")>=0) f++;
+    if(p) any++;
+  });
+  const unknown=Object.keys(OFFICIAL_DEFECT_P).filter(k=>!isOfficialExact(k));
+  return {h,s,f,any,unknown,n:OFFICIAL_DEFECTS.length};
+})()`, context);
+assert("official list still 190 with P map", pAudit.n===190, String(pAudit.n));
+assert("P counts Health 26 Structure 75 Form 34 any 103", pAudit.h===26 && pAudit.s===75 && pAudit.f===34 && pAudit.any===103, JSON.stringify(pAudit));
+assert("P keys are official", pAudit.unknown.length===0, JSON.stringify(pAudit.unknown));
+
+function missingIds(rows){ return (rows||[]).map(r=>r.id); }
+function hasId(rows, id){ return missingIds(rows).includes(id); }
+
+// 1↔2: only Dead branch (no P) is listed; Cavity on trunk is not
+{
+  const A=parseTrees("TG-T0001\nTG-T0002\nTG-T0003\n", false);
+  const P=parsePhotos("TG-T0001_Dead branch.jpg\nTG-T0002_Cavity on trunk.jpg\nTG-T0003_Tag.jpg\nTG-T0003_Whole view.jpg\nTG-T0003_Trunk base.jpg\nTG-T0003_Crown.jpg\n", false, true);
+  const rows=listTreesMissingP(A.uniq, P, [], {defectMode:false});
+  assert("1↔2 Dead branch listed as no P", hasId(rows,"TG-T0001"), JSON.stringify(rows));
+  assert("1↔2 Cavity on trunk not listed", !hasId(rows,"TG-T0002"), JSON.stringify(rows));
+  assert("1↔2 standard-only tree listed as no P", hasId(rows,"TG-T0003"), JSON.stringify(rows));
+  const r1=rows.find(r=>r.id==="TG-T0001");
+  assert("1↔2 Dead branch line shows description", r1 && (r1.photos||[]).join(" ")==="Dead branch", JSON.stringify(r1));
+  const r3=rows.find(r=>r.id==="TG-T0003");
+  assert("1↔2 standard-only has no defect descs", r3 && (r3.photos||[]).length===0, JSON.stringify(r3));
+  assert("1↔2 treeHasOfficialP Dead branch false", treeHasOfficialP("TG-T0001", P, [], {defectMode:false})===false);
+  assert("1↔2 treeHasOfficialP Cavity true", treeHasOfficialP("TG-T0002", P, [], {defectMode:false})===true);
+}
+
+// Underscore filename form counts as official P
+{
+  const P=parsePhotos("TG-T0100_Cavity_on_trunk.jpg\n", false, true);
+  const rows=listTreesMissingP(["TG-T0100"], P, [], {defectMode:false});
+  assert("underscore Cavity_on_trunk counts as P (not listed)", rows.length===0, JSON.stringify(rows));
+  assert("underscore treeHasOfficialP", treeHasOfficialP("TG-T0100", P, [], {defectMode:false})===true);
+}
+
+// Crossing trunk (no P) listed; Crossing trunks (Structure P) not listed
+{
+  const P=parsePhotos("TG-T0201_Crossing trunk.jpg\nTG-T0202_Crossing trunks.jpg\n", false, true);
+  const rows=listTreesMissingP(["TG-T0201","TG-T0202"], P, [], {defectMode:false});
+  assert("Crossing trunk alone listed", hasId(rows,"TG-T0201") && !hasId(rows,"TG-T0202"), JSON.stringify(rows));
+}
+
+// 2↔3: P only in Excel C (photo is non-P) is not listed; photos-only Dead branch would be listed in 1↔2
+{
+  const P=parsePhotos("TG-T0301_Dead branch.jpg\n", false, true);
+  const excel=parseExcelLines("TG-T0301\tCavity on trunk\n", false);
+  const rows23=listTreesMissingP(["TG-T0301"], P, excel, {defectMode:true});
+  const rows12=listTreesMissingP(["TG-T0301"], P, excel, {defectMode:false});
+  assert("2↔3 P only in Excel C is not listed", rows23.length===0, JSON.stringify(rows23));
+  assert("1↔2 same tree still listed (C ignored)", rows12.length===1 && rows12[0].id==="TG-T0301", JSON.stringify(rows12));
+}
+
+// 2↔3: typo / near wording in C does not count as P data
+{
+  const P=parsePhotos("TG-T0401_Dead branch.jpg\n", false, true);
+  const excel=parseExcelLines("TG-T0401\tCavity on trunck\n", false);
+  const rows=listTreesMissingP(["TG-T0401"], P, excel, {defectMode:true});
+  assert("2↔3 typo Cavity on trunck does not count as P", rows.length===1 && rows[0].id==="TG-T0401", JSON.stringify(rows));
+}
+
 
 if (failed) {
   console.log("\n" + failed + " failed");

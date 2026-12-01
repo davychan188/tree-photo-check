@@ -61,7 +61,9 @@ table.mtx td.cell-ok,table.mtx tr:nth-child(even) td.cell-ok,table.mtx tr:hover 
 table.mtx td.cell-no,table.mtx tr:nth-child(even) td.cell-no,table.mtx tr:hover td.cell-no{background:#ffe0b2;color:#e65100;font-weight:700}
 table.mtx td.id.id-miss,table.mtx tr:nth-child(even) td.id.id-miss,table.mtx tr:hover td.id.id-miss{background:#ffe0b2;color:#e65100}
 table.mtx td.cell-more,table.mtx tr:nth-child(even) td.cell-more,table.mtx tr:hover td.cell-more{background:#ffedd5;color:#9a3412}
-table.mtx td.cell-oth,table.mtx tr:nth-child(even) td.cell-oth,table.mtx tr:hover td.cell-oth{background:#e0e7ff;color:#1e3a8a}
+table.mtx td.cell-oth,table.mtx tr:nth-child(even) td.cell-oth,table.mtx tr:hover td.cell-oth{background:#e0e7ff;color:#1e3a8a;white-space:normal;text-align:left;max-width:16em;line-height:1.35;font-weight:600;vertical-align:middle;word-break:break-word}
+table.mtx td.cell-c,table.mtx tr:nth-child(even) td.cell-c,table.mtx tr:hover td.cell-c{background:#f1f5f9;color:#334155;white-space:normal;text-align:left;max-width:18em;line-height:1.35;font-weight:600;vertical-align:middle;word-break:break-word}
+table.mtx .p-mark{display:inline-block;font-size:9px;font-weight:800;line-height:1;color:#1e3a8a;border:1px solid #93c5fd;background:#eff6ff;border-radius:3px;padding:1px 3px;margin-left:3px;vertical-align:super}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .tab{border:0;background:#e2e8f0;border-radius:999px;padding:6px 12px;cursor:pointer;font-size:13px}
 .tab.on{background:var(--g);color:#fff;font-weight:700}
@@ -169,7 +171,7 @@ table.mtx td.cell-oth,table.mtx tr:nth-child(even) td.cell-oth,table.mtx tr:hove
 const NEED = ["Tag", "Whole view", "Trunk base", "Crown"];
 const STD_ANGLES = new Set(["TAG","WHOLE VIEW","WHOLEVIEW","WHOLE","TRUNK BASE","TRUNKBASE","CROWN"]);
 
-/** Official DEFECT_LIST (Defect column, 190 items). Embedded so the tool works offline. See defect-list.xlsx. */
+/** Official DEFECT_LIST (Defect column, 190 items) plus Health/Structure/Form P flags. Embedded so the tool works offline. See defect-list.xlsx. */
 const OFFICIAL_DEFECTS = [
   "Abnormal bark crack on branch",
   "Abnormal bark crack on trunk",
@@ -184,7 +186,7 @@ const OFFICIAL_DEFECTS = [
   "Broken branches",
   "Broken leader",
   "Bulge",
-  "Burls",
+  "Burl",
   "Canker",
   "Cavity on branch",
   "Cavity on roots",
@@ -227,7 +229,7 @@ const OFFICIAL_DEFECTS = [
   "Epiphytic plant",
   "Exposed dead wood on branch",
   "Exposed dead wood on trunk",
-  "Exposed root",
+  "Exposed roots",
   "Fissures on branches",
   "Fungal fruiting bodies on branch",
   "Fungal fruiting bodies on root",
@@ -362,6 +364,111 @@ const OFFICIAL_DEFECTS = [
   "Tree lost whole crown",
   "Crossing trunk"
 ];
+const OFFICIAL_DEFECT_P = {
+  "Abnormal bark crack on trunk": "S",
+  "Abnormal leaf size": "H",
+  "Asymmetric crown": "SF",
+  "Bending": "SF",
+  "Borer holes": "S",
+  "Broken leader": "S",
+  "Bulge": "S",
+  "Canker": "S",
+  "Cavity on branch": "S",
+  "Cavity on roots": "S",
+  "Cavity on trunk": "S",
+  "Chlorotic leaves": "H",
+  "Climbers": "H",
+  "Collapsed": "SF",
+  "Co-dominant branches with included bark": "S",
+  "Co-dominant trunks": "S",
+  "Co-dominant trunks with included bark": "S",
+  "Conflict with building": "F",
+  "Conflict with traffic": "F",
+  "Crack": "S",
+  "Crack on branch": "S",
+  "Crack on root": "S",
+  "Crooked": "S",
+  "Crossing trunks": "S",
+  "Crown conflict with building": "F",
+  "Crown growth suppressed by adjacent trees": "HF",
+  "Dead surface root": "S",
+  "Dead tree": "HSF",
+  "Dead trunk": "SF",
+  "Decay on branch": "S",
+  "Decay on roots": "SF",
+  "Decay on trunk": "SF",
+  "Dehydrated trunk": "HSF",
+  "Dieback": "H",
+  "Drooping branches": "F",
+  "Exposed dead wood on branch": "S",
+  "Exposed dead wood on trunk": "S",
+  "Fungal fruiting bodies on root": "S",
+  "Fungal fruiting bodies on trunk": "S",
+  "Fungal fruiting bodies on trunk base": "S",
+  "Fungal fruiting body on root": "S",
+  "Fungal fruiting body on trunk": "S",
+  "Fungal fruiting body on trunk base": "S",
+  "Gall": "S",
+  "Galls": "S",
+  "Girdling roots": "S",
+  "Heavy lateral branch": "SF",
+  "Imbalanced crown": "SF",
+  "In conflict with the hoarding": "F",
+  "Included bark": "S",
+  "Included bark with response growth": "S",
+  "Large wound on trunk": "S",
+  "Leaning": "F",
+  "Low live crown ratio": "HF",
+  "Main trunk broken": "HSF",
+  "Minor dieback": "HF",
+  "Missing leader": "HSF",
+  "Narrowing trunk": "SF",
+  "Overextended branch": "F",
+  "Overgrown": "SF",
+  "Penciling": "H",
+  "Poor health": "H",
+  "Poor taper": "SF",
+  "Previous root-plate movement": "SF",
+  "Reduced crown": "F",
+  "Restricted root growth": "S",
+  "Root plate movement": "SF",
+  "Severely leaning": "SF",
+  "Severely sparse foliage": "H",
+  "Sign of borer": "S",
+  "Sign of pest": "H",
+  "Sign of pest infestation": "H",
+  "Sign of Phauda flammans infestation": "H",
+  "Slightly leaning": "F",
+  "Small crown size": "H",
+  "Soil erosion": "S",
+  "Sparse foliage": "H",
+  "Split": "S",
+  "Split on root": "S",
+  "Sunscald": "S",
+  "Suspected BRRD": "S",
+  "Suspected hollow by sounding test": "S",
+  "Swelling": "S",
+  "Termite mud tubes": "S",
+  "Termite track": "S",
+  "Termite track with live termite": "S",
+  "Topped": "SF",
+  "Trunk embedded in fence": "S",
+  "Trunk in conflict with railing": "S",
+  "Uprooted": "S",
+  "Wilted apical bud": "H",
+  "Wilted crown": "H",
+  "Wilting": "HS",
+  "Wilting fronds": "H",
+  "Wound on trunk union": "S",
+  "Wound with decay on trunk": "S",
+  "Large area of exposed dead wood": "S",
+  "Abnormal leaf color": "H",
+  "Wound on lower trunk": "S",
+  "Cavity on lower trunk": "S",
+  "Upper trunk is dead": "HSF",
+  "One of the main trunk is dead": "SF",
+  "Tree lost whole crown": "HSF",
+};
 const JUNK_NAME = /^(thumbs\.db|desktop\.ini|\.ds_store|ehthumbs\.db|icon\r)$/i;
 
 function sortId(a,b){ return String(a).localeCompare(String(b),"en",{numeric:true}); }
@@ -501,7 +608,7 @@ function parsePhotos(text, slash, filterJunk){
     const key = line.toUpperCase();
     fileCnt[key]=fileCnt[key]||{n:0,sample:line};
     fileCnt[key].n++;
-    const {id, type} = classifyType(line, slash);
+    const {id, type, desc} = classifyType(line, slash);
     if(!id){ unknown.push(parsed.hasDir ? src : line); continue; }
     if(!isPlausibleTreeId(id)){
       junk.push("非樹號 ← " + (parsed.hasDir ? src : line));
@@ -516,7 +623,7 @@ function parsePhotos(text, slash, filterJunk){
       byTree[id].byNeed[type].push(line);
     }else{
       byTree[id].extras.push(type + " ← " + line);
-      byTree[id].defects.push({line, type, desc:type});
+      byTree[id].defects.push({line, type, desc: desc||type});
     }
     const fmt = formatOf(line, id);
     items.push({id, type, line, src, hasDir: parsed.hasDir, ext, fmt});
@@ -911,7 +1018,8 @@ const DEFECT_TYPO_MAP = {
   "mulitple":"multiple","mutiple":"multiple","multipel":"multiple",
   "broekn":"broken","borken":"broken","breoken":"broken",
   "woond":"wound","woud":"wound","wund":"wound",
-  "crooks":"Crooked"
+  "crooks":"Crooked",
+  "burls":"Burl"
 };
 
 /** Common defect tokens (incl. plurals) — used by edit-distance suggestion.
@@ -1634,6 +1742,84 @@ function officialCanonical(s){
   if(l && OFFICIAL_DEFECT_BY_LOOSE[l]) return OFFICIAL_DEFECT_BY_LOOSE[l];
   return null;
 }
+
+function officialPFlagString(name){
+  return (name && OFFICIAL_DEFECT_P[name]) || "";
+}
+function officialPFlags(s){
+  const name=officialCanonical(s)||s;
+  const p=officialPFlagString(name);
+  return {health:p.indexOf("H")>=0, structure:p.indexOf("S")>=0, form:p.indexOf("F")>=0};
+}
+/** Exact official item only: case-insensitive, collapsed space, hyphen / underscore / space equivalent. No typo or near-match. */
+function resolveOfficialName(s){
+  return officialCanonical(s);
+}
+/** True if the description is an official item marked P in Health, Structure, or Form. Standard four angles have no P. */
+function isOfficialPItem(s){
+  const name=officialCanonical(s);
+  if(!name) return false;
+  return !!officialPFlagString(name);
+}
+function excelDefectPartsById(excel){
+  const byId=Object.create(null);
+  (excel||[]).forEach(r=>{
+    if(!r||!r.id) return;
+    if(!byId[r.id]) byId[r.id]=[];
+    splitDefectParts(r.defect||"").forEach(p=>byId[r.id].push(p));
+  });
+  return byId;
+}
+function defectPhotoLabel(d, id){
+  if(!d) return "";
+  const suf=(d.desc && String(d.desc).trim()) || (d.line?photoSuffix(d.line, id||""):"") || (d.type||"");
+  return String(suf||"").trim();
+}
+function treePhotoDefectDescs(id, P){
+  const rec=P&&P.byTree&&P.byTree[id];
+  if(!rec||!rec.defects) return [];
+  return rec.defects.map(d=>defectPhotoLabel(d, id)).filter(Boolean);
+}
+function collectTreeDefectSources(id, P, excelById, defectMode){
+  const photos=treePhotoDefectDescs(id, P);
+  const cParts=(defectMode && excelById && excelById[id]) ? excelById[id].slice() : [];
+  return {photos, excel:cParts};
+}
+function treeHasOfficialP(id, P, excel, opt){
+  const defectMode=!!(opt&&opt.defectMode);
+  const excelById=(opt&&opt.excelById)||(defectMode?excelDefectPartsById(excel):null);
+  const src=collectTreeDefectSources(id, P, excelById, defectMode);
+  const descs=defectMode ? src.photos.concat(src.excel) : src.photos;
+  return descs.some(isOfficialPItem);
+}
+function missingPDisplayLine(row){
+  const photos=(row&&row.photos)||[];
+  const cParts=(row&&row.excel)||[];
+  if(row&&row.defectMode){
+    if(!photos.length && !cParts.length) return (row.id||"—")+"  |  —";
+    return (row.id||"—")+"  |  B: "+(photos.length?photos.join(", "):"—")+"  |  C: "+(cParts.length?cParts.join(", "):"—");
+  }
+  return (row&&row.id||"—")+"  |  "+(photos.length?photos.join(", "):"—");
+}
+function listTreesMissingP(checkList, P, excel, opt){
+  opt=opt||{};
+  const defectMode=!!opt.defectMode;
+  const excelById=opt.excelById||(defectMode?excelDefectPartsById(excel):null);
+  const rows=[];
+  (checkList||[]).forEach(id=>{
+    const src=collectTreeDefectSources(id, P, excelById, defectMode);
+    const descs=defectMode ? src.photos.concat(src.excel) : src.photos;
+    if(descs.some(isOfficialPItem)) return;
+    rows.push({id, photos:src.photos, excel:src.excel, defectMode, descriptions:descs});
+  });
+  return rows;
+}
+function defectDescWithPMark(text){
+  const s=String(text||"");
+  if(!s) return "";
+  if(isOfficialPItem(s)) return esc(s)+' <span class="p-mark" title="官方 P 項（Health／Structure／Form）">P</span>';
+  return esc(s);
+}
 function officialContentTokens(s){
   return looseOfficial(s).split(" ").filter(t=>t && !OFFICIAL_SMALL_WORDS.has(t));
 }
@@ -1938,6 +2124,19 @@ function buildOfficialNearTSV(){
   return rows;
 }
 function copyOfficialNear(){ const rows=buildOfficialNearTSV(); copyToClipboard(rowsToTSV(rows), Math.max(0,rows.length-1)); }
+
+function buildMissingPTSV(){
+  if(!last) run();
+  const defectMode=(last&&last.mode==="defect")||((last.missingP||[])[0]&&(last.missingP||[])[0].defectMode);
+  const rows=defectMode?[["樹號","相片缺陷","C 缺陷"]]:[["樹號","缺陷描述"]];
+  (last.missingP||[]).forEach(r=>{
+    const photos=(r.photos&&r.photos.length)?r.photos.join(", "):"—";
+    if(defectMode) rows.push([r.id||"", photos, (r.excel&&r.excel.length)?r.excel.join(", "):"—"]);
+    else rows.push([r.id||"", photos]);
+  });
+  return rows;
+}
+function copyMissingP(){ const rows=buildMissingPTSV(); copyToClipboard(rowsToTSV(rows), Math.max(0,rows.length-1)); }
 function buildBareTrunkTSV(){
   if(!last) run();
   const rows=[["樹號","提示","檔名"]];
@@ -2179,9 +2378,11 @@ function renderDefect(D){
     return `${o.id}  |  C: ${o.excel||"—"}  |  B_後: ${ph}`;
   };
   let html=`<div class="card"><h3 class="info">2↔3 結果（B 相片 ↔ C Excel）</h3>
-    <p class="hint">C 每行「樹號 + 缺陷」用樹號對 B；再比相片 <code>_</code> 後文字（正規化後須完全一致：大小寫／標點／空格／底線可忽略；單複數唔同就算唔啱；C 多個缺陷可用逗號寫喺同一格，或同一樹號多行；合併後須同 B 各張一一對上）。若 C 無樹號，退回同 A 次序對。勾選時略過 Tag／Whole view／Trunk base／Crown。A／B／C 都會檢查疑似錯字。檔名只寫 Trunk（唔係 Trunk base）會提示。同一角度大細楷唔一樣（例如 Trunk base／Trunk Base）會列喺「大細楷唔一致」。類似官方 description 但唔係表內原文會列「類似表內但唔啱」。</p>
+    <p class="hint">C 每行「樹號 + 缺陷」用樹號對 B；再比相片 <code>_</code> 後文字（正規化後須完全一致：大小寫／標點／空格／底線可忽略；單複數唔同就算唔啱；C 多個缺陷可用逗號寫喺同一格，或同一樹號多行；合併後須同 B 各張一一對上）。若 C 無樹號，退回同 A 次序對。勾選時略過 Tag／Whole view／Trunk base／Crown。A／B／C 都會檢查疑似錯字。檔名只寫 Trunk（唔係 Trunk base）會提示。同一角度大細楷唔一樣（例如 Trunk base／Trunk Base）會列喺「大細楷唔一致」。類似官方 description 但唔係表內原文會列「類似表內但唔啱」。冇任何官方 P 項（Health／Structure／Form）嘅樹會列「沒有 P 項資料」（相片描述或 C 備註其中一邊有 P 就算有資料）。</p>
     <p class="hint">C 樹號 ${D.treeCount}　／　C 行 ${D.excelCount}　／　${D.pairedById?'按樹號對':'按次序對'}${(!D.pairedById && D.treeCount!==D.excelCount)?' <b class="miss">行數唔同</b>':''}</p>
   </div><div class="grid">`;
+  const missingPLines=(D.missingP||[]).map(missingPDisplayLine);
+  html+=box("沒有 P 項資料","miss", missingPLines, "copyMissingP()");
   html+=box("對上（B 嘅 _後 = C 嘅缺陷）","ok", D.matched.map(line));
   html+=box("唔啱（C 有字但同 B 唔同）","miss", D.mismatch.map(line), "copyMismatch()");
   html+=box("疑似錯字","warn", (D.typos||[]).map(typoDisplayLine), "copyTypos()");
@@ -2523,7 +2724,9 @@ function run(){
     defect.officialNear=officialNear;
     defect.bareTrunk=P.bareTrunk||[];
     defect.caseInconsistent=P.caseInconsistent||[];
-    last={mode:"defect", A,P,excel,checkList:mtxList,onlyA,onlyP,defect,typos,officialNear,complete:[],incomplete:[],showUnknown,showFmt};
+    const missingP=listTreesMissingP(mtxList, P, excel, {defectMode:true});
+    defect.missingP=missingP;
+    last={mode:"defect", A,P,excel,checkList:mtxList,onlyA,onlyP,defect,typos,officialNear,missingP,complete:[],incomplete:[],showUnknown,showFmt};
     const noU=(P.noUnderscore||[]).length;
     const blankN=(defect.blankExcel||[]).length;
     const typoN=typos.length;
@@ -2534,6 +2737,7 @@ function run(){
       <div class="kpi"><b>${defect.mismatch.length}</b><span>唔啱</span></div>
       <div class="kpi"><b>${typoN}</b><span>疑似錯字</span></div>
       <div class="kpi"><b>${officialNear.length}</b><span>類似表內</span></div>
+      <div class="kpi"><b>${missingP.length}</b><span>沒有 P 項</span></div>
       <div class="kpi"><b>${(P.bareTrunk||[]).length}</b><span>Trunk≠base</span></div>
       <div class="kpi"><b>${blankN}</b><span>C 空白</span></div>
       <div class="kpi"><b>${defect.noPhoto.length}</b><span>有 C 無缺陷相</span></div>
@@ -2544,7 +2748,7 @@ function run(){
     renderMatrix(mtxList, P, {defectMode:true, excel});
     renderDefect(defect);
     renderDiff({onlyA,onlyP,P,A});
-    renderLists({complete:[],incomplete:[],onlyA,onlyP,P,A,showUnknown,checkList:mtxList,typos,officialNear});
+    renderLists({complete:[],incomplete:[],onlyA,onlyP,P,A,showUnknown,checkList:mtxList,typos,officialNear,missingP});
     // keep rename/fmt quiet unless asked
     const pr=document.getElementById("p-rename"); if(pr) pr.innerHTML="";
     const pf=document.getElementById("p-fmt"); if(pf) pf.innerHTML="";
@@ -2568,7 +2772,8 @@ function run(){
   }
   const typos=collectAllTypos(A, P, excel, slash);
   const officialNear=collectOfficialNear(P, excel);
-  last={mode:"four", A,P,excel,complete,incomplete,onlyA,onlyP,checkList,showUnknown,showFmt,defect:null,typos,officialNear};
+  const missingP=listTreesMissingP(checkList, P, excel, {defectMode:false});
+  last={mode:"four", A,P,excel,complete,incomplete,onlyA,onlyP,checkList,showUnknown,showFmt,defect:null,typos,officialNear,missingP};
   const noU=(P.noUnderscore||[]).length;
   document.getElementById("kpis").innerHTML=`
     <div class="kpi"><b>${A.uniq.length}</b><span>A 樹數</span></div>
@@ -2578,6 +2783,7 @@ function run(){
     <div class="kpi"><b>${incomplete.length}</b><span>欠相片</span></div>
     <div class="kpi"><b>${typos.length}</b><span>疑似錯字</span></div>
     <div class="kpi"><b>${officialNear.length}</b><span>類似表內</span></div>
+    <div class="kpi"><b>${missingP.length}</b><span>沒有 P 項</span></div>
     <div class="kpi"><b>${(P.bareTrunk||[]).length}</b><span>Trunk≠base</span></div>
     <div class="kpi"><b>${noU}</b><span>樹號後無 _</span></div>`;
   warnNoUnderscore(P);
@@ -2585,7 +2791,7 @@ function run(){
   renderMatrix(checkList, P, {defectMode:false});
   renderDefect(null);
   renderDiff({onlyA,onlyP,P,A});
-  renderLists({complete,incomplete,onlyA,onlyP,P,A,showUnknown,checkList,typos,officialNear});
+  renderLists({complete,incomplete,onlyA,onlyP,P,A,showUnknown,checkList,typos,officialNear,missingP});
   const pr=document.getElementById("p-rename"); if(pr) pr.innerHTML="";
   const pf=document.getElementById("p-fmt"); if(pf) pf.innerHTML="";
   renderFolders(null);
@@ -2594,7 +2800,9 @@ function run(){
 
 function renderMatrix(checkList, P, opt){
   opt = opt || {};
-  // Non-standard photos → Defect 1, Defect 2… (no description in column headers)
+  const defectMode=!!opt.defectMode;
+  const excelById=defectMode?excelDefectPartsById(opt.excel||[]):null;
+  // Non-standard photos → Defect 1, Defect 2… show the defect description (photo suffix).
   // Rule: every tree needs ≥1 defect photo. Always show Defect 1; amber only empty Defect 1
   // (not empty Defect 2+ padded because another tree has more defects).
   let maxDef = 0;
@@ -2608,7 +2816,8 @@ function renderMatrix(checkList, P, opt){
   const defectHeads = [];
   for(let i=1;i<=maxDef;i++) defectHeads.push("Defect "+i);
   const heads=["樹號",...NEED,...defectHeads];
-  let html='<div class="card"><h3 class="info">矩陣預覽（✓ 有　— 欠　數字 = 同角度張數）</h3><div class="mtxwrap"><table class="mtx"><thead><tr>';
+  if(defectMode) heads.push("C 缺陷");
+  let html='<div class="card"><h3 class="info">矩陣預覽（✓ 有　— 欠　數字 = 同角度張數　藍色格 = 缺陷描述）</h3><div class="mtxwrap"><table class="mtx"><thead><tr>';
   heads.forEach(h=>html+=`<th>${esc(h)}</th>`);
   html+="</tr></thead><tbody>";
   checkList.forEach(id=>{
@@ -2626,8 +2835,9 @@ function renderMatrix(checkList, P, opt){
     for(let i=0;i<maxDef;i++){
       const d = rec && rec.defects ? rec.defects[i] : null;
       if(d){
-        const tip = esc((d.type||"") + " ← " + (d.line||""));
-        html+=`<td class="cell-oth" title="${tip}">✓</td>`;
+        const desc=defectPhotoLabel(d, id);
+        const tip = esc(desc + " ← " + (d.line||""));
+        html+=`<td class="cell-oth${isOfficialPItem(desc)?' cell-p':''}" title="${tip}">${defectDescWithPMark(desc)}</td>`;
       } else if(i===0){
         // Defect 1 required — amber when missing
         html+=`<td class="cell-no">—</td>`;
@@ -2636,9 +2846,18 @@ function renderMatrix(checkList, P, opt){
         html+=`<td></td>`;
       }
     }
+    if(defectMode){
+      const parts=(excelById&&excelById[id])||[];
+      if(parts.length){
+        const inner=parts.map(p=>defectDescWithPMark(p)).join(", ");
+        html+=`<td class="cell-c${parts.some(isOfficialPItem)?' cell-p':''}" title="${esc(parts.join(", "))}">${inner}</td>`;
+      } else {
+        html+=`<td class="cell-c"></td>`;
+      }
+    }
     html+="</tr>";
   });
-  html+="</tbody></table></div><div class='hint'>橙色 —／樹號 = 欠標準四張，或欠缺陷相（最少要 1 張；空 Defect 1 會橙）。橙色數字 = 標準四張同一角度多於一張。藍色 Defect 1／2… = 缺陷相（滑鼠移上去睇檔名；空 Defect 2+ 唔算欠）。左右／上下捲動時，樹號欄同 Tag／Whole view 等欄名會鎖住。</div></div>";
+  html+="</tbody></table></div><div class='hint'>橙色 —／樹號 = 欠標準四張，或欠缺陷相（最少要 1 張；空 Defect 1 會橙）。橙色數字 = 標準四張同一角度多於一張。藍色 Defect 1／2… = 缺陷相描述（相片檔名後綴；滑鼠移上去睇檔名；空 Defect 2+ 唔算欠）。"+ (defectMode?"灰色「C 缺陷」= Excel C 備註（唔會隱藏相片描述）。":"") +" 細字 P = 官方名單喺 Health／Structure／Form 標咗 P。左右／上下捲動時，樹號欄同 Tag／Whole view 等欄名會鎖住。</div></div>";
   document.getElementById("p-matrix").innerHTML=html;
 }
 
@@ -2706,6 +2925,11 @@ function renderLists(S){
   let html='<div class="grid">';
   html+=box("欠相片（樹號 + 欠哪張）","miss",missLines, "copyMissingPhotos()");
   html+=box("同角度多於一張（矩陣橙色數字）","miss",multiLines);
+  html+="</div>";
+  const missingPLines=(S.missingP||[]).map(missingPDisplayLine);
+  html+='<div class="grid" style="margin-top:12px">';
+  html+=box("沒有 P 項資料","miss", missingPLines, "copyMissingP()");
+  html+='<div class="card"><h3 class="info">P 項說明</h3><p class="hint">官方缺陷若喺 Health／Structure／Form 任何一欄標 P，先算呢棵樹有 P 項資料。錯字、類似表內但唔啱、同標準四張（Tag／Whole view／Trunk base／Crown）唔算。每行列出樹號同佢現有嘅描述（無就 —）。</p></div>';
   html+="</div>";
   const typoLines=(S.typos||[]).map(typoDisplayLine);
   html+='<div class="grid" style="margin-top:12px">';
@@ -2975,6 +3199,8 @@ function matrixRowsFromLast(){
   if(!last||!last.P) return [["樹號"]];
   const P=last.P;
   const checkList=last.checkList||P.trees||[];
+  const defectMode=last.mode==="defect";
+  const excelById=defectMode?excelDefectPartsById(last.excel||[]):null;
   let maxDef=0;
   checkList.forEach(id=>{
     const rec=P.byTree[id];
@@ -2985,6 +3211,7 @@ function matrixRowsFromLast(){
   if(maxDef<1) maxDef=1;
   const heads=["樹號",...NEED];
   for(let i=1;i<=maxDef;i++) heads.push("Defect "+i);
+  if(defectMode) heads.push("C 缺陷");
   const rows=[heads];
   checkList.forEach(id=>{
     const rec=P.byTree[id];
@@ -2997,9 +3224,13 @@ function matrixRowsFromLast(){
     });
     for(let i=0;i<maxDef;i++){
       const d=rec&&rec.defects?rec.defects[i]:null;
-      if(d) row.push("✓");
+      if(d) row.push(defectPhotoLabel(d, id));
       else if(i===0) row.push("—");
       else row.push("");
+    }
+    if(defectMode){
+      const parts=(excelById&&excelById[id])||[];
+      row.push(parts.length?parts.join(", "):"");
     }
     rows.push(row);
   });
@@ -3062,6 +3293,7 @@ function exportExcel(){
     sheets.push({name:"唔啱", rows:buildMismatchTSV()});
     sheets.push({name:"疑似錯字", rows:buildTyposTSV()});
     sheets.push({name:"類似表內但唔啱", rows:buildOfficialNearTSV()});
+    sheets.push({name:"沒有P項資料", rows:buildMissingPTSV()});
     sheets.push({name:"Trunk≠base", rows:buildBareTrunkTSV()});
     sheets.push({name:"大細楷", rows:buildCaseInconsistentTSV()});
     sheets.push({name:"有C無缺陷相", rows:buildNoDefectPhotoTSV()});
@@ -3085,6 +3317,7 @@ function exportExcel(){
     sheets.push({name:"大細楷", rows:buildCaseInconsistentTSV()});
     sheets.push({name:"疑似錯字", rows:buildTyposTSV()});
     sheets.push({name:"類似表內但唔啱", rows:buildOfficialNearTSV()});
+    sheets.push({name:"沒有P項資料", rows:buildMissingPTSV()});
     if(last.showUnknown && last.P){
       if((last.P.unknown||[]).length) sheets.push({name:"無法抽樹號", rows:linesToSheet(["檔名"], last.P.unknown)});
       if((last.P.noUnderscore||[]).length) sheets.push({name:"樹號後無_", rows:linesToSheet(["內容"], last.P.noUnderscore)});
