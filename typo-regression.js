@@ -170,10 +170,76 @@ const officialAudit = vm.runInContext(`(function(){
   });
   return {n:OFFICIAL_DEFECTS.length, typoHits, nearHits};
 })()`, context);
-assert("official list count 151", officialAudit.n===151, String(officialAudit.n));
+assert("official list count 190", officialAudit.n===190, String(officialAudit.n));
 assert("no official description in typo list", officialAudit.typoHits.length===0, JSON.stringify(officialAudit.typoHits));
 assert("no official description in 類似表內", officialAudit.nearHits.length===0, JSON.stringify(officialAudit.nearHits));
 assert("V-shaped official phrase not typo", findTyposInText("V-shaped crotch with included bark").length===0, JSON.stringify(findTyposInText("V-shaped crotch with included bark")));
+
+
+// Renamed official wording: old names are not official; suggest the new official form
+const RENAMES = [
+  ["Bee hive", "Beehive"],
+  ["Crooks", "Crooked"],
+  ["Cross branches", "Crossing branches"],
+  ["Cross trunks", "Crossing trunks"],
+  ["Invisible root flare", "No visible root flare"],
+  ["Lion tailing", "Lion's tailing"],
+  ["Over-extending branch", "Overextended branch"],
+  ["Leader broken", "Broken leader"],
+  ["Branch topped", "Topped branch"],
+  ["Trunk conflict with railing", "Trunk in conflict with railing"],
+  ["Termite track live termite", "Termite track with live termite"]
+];
+RENAMES.forEach(([oldName, official]) => {
+  assert("old name not exact official: " + oldName, !isOfficialExact(oldName));
+  assert(
+    "suggestOfficialDesc " + oldName + " → " + official,
+    suggestOfficialDesc(oldName) === official,
+    String(suggestOfficialDesc(oldName))
+  );
+  assert("new official exact: " + official, isOfficialExact(official));
+  assert(
+    "suggestOfficialDesc exact " + official + " is null",
+    suggestOfficialDesc(official) == null
+  );
+  assert(
+    official + " not typo",
+    findTyposInText(official).length === 0,
+    JSON.stringify(findTyposInText(official))
+  );
+});
+// Case-only official wording is still exact (not typo / not 類似表內)
+assert("Borer Frass is exact official (case-insensitive)", isOfficialExact("Borer Frass"));
+assert("suggestOfficialDesc Borer Frass is null", suggestOfficialDesc("Borer Frass") == null);
+assert("Borer Frass not typo", findTyposInText("Borer Frass").length === 0);
+assert("Borer frass official exact", isOfficialExact("Borer frass"));
+
+// Both spaced and one-word deadwood forms are official
+assert("Exposed dead wood on trunk official", isOfficialExact("Exposed dead wood on trunk"));
+assert("Exposed deadwood on trunk official", isOfficialExact("Exposed deadwood on trunk"));
+assert("suggest Exposed dead wood on trunk null", suggestOfficialDesc("Exposed dead wood on trunk") == null);
+assert("suggest Exposed deadwood on trunk null", suggestOfficialDesc("Exposed deadwood on trunk") == null);
+
+// Underscore official phrase and tree-id phrase stay official
+assert("Dead branch_close up official", isOfficialExact("Dead branch_close up"));
+assert("suggest Dead branch_close up null", suggestOfficialDesc("Dead branch_close up") == null);
+assert("Strangled by TG-T0797 official", isOfficialExact("Strangled by TG-T0797"));
+assert("suggest Strangled by TG-T0797 null", suggestOfficialDesc("Strangled by TG-T0797") == null);
+assert("Strangled by TG-T0797 not typo", findTyposInText("Strangled by TG-T0797").length === 0);
+
+// Official singular/plural pair: Crossing trunks / Crossing trunk
+assert("Crossing trunks official", isOfficialExact("Crossing trunks"));
+assert("Crossing trunk official", isOfficialExact("Crossing trunk"));
+assert("Crossing trunks not typo", findTyposInText("Crossing trunks").length === 0);
+assert("Crossing trunk not typo", findTyposInText("Crossing trunk").length === 0);
+assert("suggest Crossing trunks null", suggestOfficialDesc("Crossing trunks") == null);
+assert("suggest Crossing trunk null", suggestOfficialDesc("Crossing trunk") == null);
+
+// Near-miss still suggests official wording
+assert("Bee hive typo suggests Beehive", findTyposInText("Bee hive").some((x) => /beehive/i.test(x.suggestion)), JSON.stringify(findTyposInText("Bee hive")));
+h = findTyposInText("Beehivve");
+assert("Beehivve still typo or near official", h.length > 0 || suggestOfficialDesc("Beehivve") === "Beehive", JSON.stringify(h) + " sug=" + suggestOfficialDesc("Beehivve"));
+assert("Beehivve suggests Beehive", suggestOfficialDesc("Beehivve") === "Beehive" || (suggestionFor(h, "Beehivve") || "").toLowerCase() === "beehive", "sug=" + suggestOfficialDesc("Beehivve") + " " + JSON.stringify(h));
 
 if (failed) {
   console.log("\n" + failed + " failed");
