@@ -47,7 +47,13 @@ const {
   descriptionHasOfficialP,
   defectDescWithPMark,
   applyTreeViewFilter,
-  treeIsIncompletePhotos
+  treeIsIncompletePhotos,
+  descriptionHasPData,
+  isUnofficialCaption,
+  isUnofficialPAlias,
+  isExactOfficialCaption,
+  renderDefectCaptionHtml,
+  officialCanonical
 } = context;
 
 let failed = 0;
@@ -358,8 +364,9 @@ assert("descriptionHasOfficialP Chinese comma combined true", descriptionHasOffi
   assert("T1544 combined suffix has P (not listed)", rows.length===0, JSON.stringify(rows));
   assert("T1544 treeHasOfficialP true", treeHasOfficialP("TG-T1544", P, [], {defectMode:false})===true);
   const mark=defectDescWithPMark(COMBINED);
-  assert("T1544 P mark keeps combined text", mark.indexOf("Imbalanced crown, Dead twigs, Drooping branches, Topped")>=0, mark);
+  assert("T1544 P mark keeps combined text", ["Imbalanced crown","Dead twigs","Drooping branches","Topped"].every(p=>mark.indexOf(p)>=0) && !/caption-unofficial/.test(mark), mark);
   assert("T1544 P mark has P badge", /class="p-mark"/.test(mark), mark);
+  assert("T1544 official parts are not green", !/caption-unofficial/.test(mark), mark);
 }
 // T1480-style inexact wording is not P
 assert("Crown in conflict with building not official exact", !isOfficialExact("Crown in conflict with building"));
@@ -410,6 +417,81 @@ assert("descriptionHasOfficialP Trunk in conflict with hoarding false", descript
   assert("filter union", both.join(",")==="TG-T0001,TG-T0002,TG-T0003", String(both));
   assert("filter default all", none.join(",")==="TG-T0001,TG-T0002,TG-T0003,TG-T0004", String(none));
 }
+
+
+
+// Unofficial captions are not official and display green; official names are not green
+assert("unofficial caption not official exact", !isOfficialExact("Mystery canker on leaf tip"));
+assert("unofficial caption isUnofficialCaption", isUnofficialCaption("Mystery canker on leaf tip")===true);
+assert("official Cavity on trunk is not unofficial", isUnofficialCaption("Cavity on trunk")===false);
+assert("official exact caption Cavity on trunk", isExactOfficialCaption("Cavity on trunk")===true);
+assert("filename form Cavity_on_trunk is official not green", isExactOfficialCaption("Cavity_on_trunk")===true && isUnofficialCaption("Cavity_on_trunk")===false);
+{
+  const html=renderDefectCaptionHtml("Mystery canker on leaf tip");
+  assert("unofficial caption html is green", /caption-unofficial/.test(html) && html.indexOf("Mystery canker on leaf tip")>=0, html);
+  assert("unofficial non-alias has no P mark", !/class="p-mark"/.test(html), html);
+}
+{
+  const html=renderDefectCaptionHtml("Cavity on trunk");
+  assert("official caption html is not green", !/caption-unofficial/.test(html) && html.indexOf("Cavity on trunk")>=0, html);
+  assert("official Cavity on trunk has P mark", /class="p-mark"/.test(html), html);
+}
+
+// Three unofficial alias P mappings: not on official list, stay green, still count as P
+const ALIAS_P = [
+  ["Dead leader", {health:true, structure:true, form:true}],
+  ["wound on trunk with decay", {health:false, structure:true, form:false}],
+  ["Co-dominant trunks with narrow angle", {health:false, structure:true, form:false}]
+];
+ALIAS_P.forEach(([name, flags])=>{
+  assert(name+" not official exact", !isOfficialExact(name));
+  assert(name+" not official caption", isExactOfficialCaption(name)===false);
+  assert(name+" is unofficial caption (green)", isUnofficialCaption(name)===true);
+  assert(name+" is alias P", isUnofficialPAlias(name)===true);
+  assert(name+" isOfficialPItem false", isOfficialPItem(name)===false);
+  assert(name+" descriptionHasOfficialP false", descriptionHasOfficialP(name)===false);
+  assert(name+" descriptionHasPData true", descriptionHasPData(name)===true);
+  const f=officialPFlags(name);
+  assert(name+" flags", f.health===flags.health && f.structure===flags.structure && f.form===flags.form, JSON.stringify(f));
+  const html=renderDefectCaptionHtml(name);
+  assert(name+" html green", /caption-unofficial/.test(html) && html.indexOf(name)>=0, html);
+  assert(name+" html P mark", /class="p-mark/.test(html), html);
+  const P=parsePhotos("TG-T9001_"+name+".jpg\n", false, true);
+  const rows=listTreesMissingP(["TG-T9001"], P, [], {defectMode:false});
+  assert(name+" tree not in no-P list", rows.length===0, JSON.stringify(rows));
+  assert(name+" treeHasOfficialP true", treeHasOfficialP("TG-T9001", P, [], {defectMode:false})===true);
+});
+// Underscore / case / hyphen-space equivalent for aliases
+assert("Dead_leader alias P", isUnofficialPAlias("Dead_leader")===true && isUnofficialCaption("Dead_leader")===true);
+assert("DEAD LEADER alias P", isUnofficialPAlias("DEAD LEADER")===true);
+assert("Co dominant trunks with narrow angle alias P", isUnofficialPAlias("Co dominant trunks with narrow angle")===true);
+assert("wound_on_trunk_with_decay alias P", isUnofficialPAlias("wound_on_trunk_with_decay")===true);
+// Official "Wound with decay on trunk" stays official (not green) with Structure P
+assert("Wound with decay on trunk official exact", isOfficialExact("Wound with decay on trunk"));
+assert("Wound with decay on trunk not unofficial", isUnofficialCaption("Wound with decay on trunk")===false);
+assert("Wound with decay on trunk official P", isOfficialPItem("Wound with decay on trunk")===true);
+assert("Wound with decay on trunk not alias", isUnofficialPAlias("Wound with decay on trunk")===false);
+{
+  const html=renderDefectCaptionHtml("Wound with decay on trunk");
+  assert("Wound with decay on trunk not green", !/caption-unofficial/.test(html), html);
+}
+// Aliases must not appear on the official list
+{
+  const audit=vm.runInContext(`({hasDeadLeader:OFFICIAL_DEFECTS.indexOf("Dead leader")>=0,n:OFFICIAL_DEFECTS.length,aliasOfficial:["Dead leader","wound on trunk with decay","Co-dominant trunks with narrow angle"].filter(s=>isOfficialExact(s))})`, context);
+  assert("aliases not in OFFICIAL_DEFECTS / not exact official", audit.n===190 && !audit.hasDeadLeader && audit.aliasOfficial.length===0, JSON.stringify(audit));
+}
+// Combined official + alias: wording visible, unofficial part green, official not, has P
+{
+  const comb="Dead branch, Dead leader";
+  const html=renderDefectCaptionHtml(comb);
+  assert("mixed combined keeps wording", html.indexOf("Dead branch")>=0 && html.indexOf("Dead leader")>=0, html);
+  assert("mixed combined greens only unofficial", /caption-unofficial/.test(html) && /caption-unofficial">Dead leader</.test(html) && !/caption-unofficial">Dead branch</.test(html), html);
+  const P=parsePhotos("TG-T9002_"+comb+".jpg\n", false, true);
+  assert("mixed combined tree has P", treeHasOfficialP("TG-T9002", P, [], {defectMode:false})===true);
+  assert("mixed combined not in no-P list", listTreesMissingP(["TG-T9002"], P, [], {defectMode:false}).length===0);
+}
+// Near/typo wording is green and does not count as official or as these aliases
+assert("Dead leder typo is unofficial not alias P", isUnofficialCaption("Dead leder")===true && isUnofficialPAlias("Dead leder")===false && descriptionHasPData("Dead leder")===false);
 
 
 if (failed) {

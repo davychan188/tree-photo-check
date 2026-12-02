@@ -64,6 +64,13 @@ table.mtx td.cell-more,table.mtx tr:nth-child(even) td.cell-more,table.mtx tr:ho
 table.mtx td.cell-oth,table.mtx tr:nth-child(even) td.cell-oth,table.mtx tr:hover td.cell-oth{background:#e0e7ff;color:#1e3a8a;white-space:normal;text-align:left;max-width:16em;line-height:1.35;font-weight:600;vertical-align:middle;word-break:break-word}
 table.mtx td.cell-c,table.mtx tr:nth-child(even) td.cell-c,table.mtx tr:hover td.cell-c{background:#f1f5f9;color:#334155;white-space:normal;text-align:left;max-width:18em;line-height:1.35;font-weight:600;vertical-align:middle;word-break:break-word}
 table.mtx .p-mark{display:inline-block;font-size:9px;font-weight:800;line-height:1;color:#1e3a8a;border:1px solid #93c5fd;background:#eff6ff;border-radius:3px;padding:1px 3px;margin-left:3px;vertical-align:super}
+table.mtx .caption-unofficial{color:#15803d}
+table.mtx .p-mark.p-mark-alias{color:#166534;border-color:#86efac;background:#f0fdf4}
+table.mtx td.cell-unofficial,table.mtx tr:nth-child(even) td.cell-unofficial,table.mtx tr:hover td.cell-unofficial{background:#dcfce7;color:#15803d}
+table.mtx tr.row-nop td.cell-unofficial,
+table.mtx tr.row-nop:nth-child(even) td.cell-unofficial,
+table.mtx tr.row-nop:hover td.cell-unofficial{background:#bbf7d0;color:#166534}
+table.mtx tr.row-nop .caption-unofficial{color:#166534}
 /* Whole-row orange: tree has no official P-item data. Must beat even-row / hover / cell colors. */
 table.mtx tr.row-nop td,
 table.mtx tr.row-nop:nth-child(even) td,
@@ -1784,8 +1791,8 @@ function officialPFlagString(name){
   return (name && OFFICIAL_DEFECT_P[name]) || "";
 }
 function officialPFlags(s){
-  const name=officialCanonical(s)||s;
-  const p=officialPFlagString(name);
+  const name=officialCanonical(s);
+  const p=name?officialPFlagString(name):(unofficialPFlagString(s)||"");
   return {health:p.indexOf("H")>=0, structure:p.indexOf("S")>=0, form:p.indexOf("F")>=0};
 }
 /** Exact official item only: case-insensitive, collapsed space, hyphen / underscore / space equivalent. No typo or near-match. */
@@ -1797,6 +1804,51 @@ function isOfficialPItem(s){
   const name=officialCanonical(s);
   if(!name) return false;
   return !!officialPFlagString(name);
+}
+/** Unofficial captions that still count as P data. Do NOT add these to OFFICIAL_DEFECTS — they stay green / not-on-list. */
+const UNOFFICIAL_P_ALIASES = [
+  {name:"Dead leader", flags:"HSF"},
+  {name:"wound on trunk with decay", flags:"S"},
+  {name:"Co-dominant trunks with narrow angle", flags:"S"}
+];
+const UNOFFICIAL_P_ALIAS_EXACT = (function(){
+  const m=Object.create(null);
+  UNOFFICIAL_P_ALIASES.forEach(a=>{ m[officialExactKey(a.name)]=a; });
+  return m;
+})();
+const UNOFFICIAL_P_ALIAS_LOOSE = (function(){
+  const m=Object.create(null);
+  UNOFFICIAL_P_ALIASES.forEach(a=>{
+    const k=looseOfficial(a.name);
+    if(k && !m[k]) m[k]=a;
+  });
+  return m;
+})();
+function resolveUnofficialPAlias(s){
+  const k=officialExactKey(s);
+  if(k && UNOFFICIAL_P_ALIAS_EXACT[k]) return UNOFFICIAL_P_ALIAS_EXACT[k];
+  const l=looseOfficial(s);
+  if(l && UNOFFICIAL_P_ALIAS_LOOSE[l]) return UNOFFICIAL_P_ALIAS_LOOSE[l];
+  return null;
+}
+function isUnofficialPAlias(s){
+  return !!resolveUnofficialPAlias(s);
+}
+function unofficialPFlagString(s){
+  const a=resolveUnofficialPAlias(s);
+  return a?a.flags:"";
+}
+/** Exact official defect-list name (not typo / near-match). Standard-angle-only aliases are official if officialCanonical hits. */
+function isExactOfficialCaption(s){
+  return !!officialCanonical(s);
+}
+function isUnofficialCaption(s){
+  const t=String(s||"").trim();
+  if(!t) return false;
+  return !isExactOfficialCaption(t);
+}
+function partHasPData(s){
+  return isOfficialPItem(s) || isUnofficialPAlias(s);
 }
 function excelDefectPartsById(excel){
   const byId=Object.create(null);
@@ -1828,12 +1880,17 @@ function descriptionHasOfficialP(s){
   if(!parts.length) return isOfficialPItem(s);
   return parts.some(isOfficialPItem);
 }
+function descriptionHasPData(s){
+  const parts=splitDefectParts(s);
+  if(!parts.length) return partHasPData(s);
+  return parts.some(partHasPData);
+}
 function treeHasOfficialP(id, P, excel, opt){
   const defectMode=!!(opt&&opt.defectMode);
   const excelById=(opt&&opt.excelById)||(defectMode?excelDefectPartsById(excel):null);
   const src=collectTreeDefectSources(id, P, excelById, defectMode);
   const descs=defectMode ? src.photos.concat(src.excel) : src.photos;
-  return descs.some(descriptionHasOfficialP);
+  return descs.some(descriptionHasPData);
 }
 function missingPDisplayLine(row){
   const photos=(row&&row.photos)||[];
@@ -1852,16 +1909,63 @@ function listTreesMissingP(checkList, P, excel, opt){
   (checkList||[]).forEach(id=>{
     const src=collectTreeDefectSources(id, P, excelById, defectMode);
     const descs=defectMode ? src.photos.concat(src.excel) : src.photos;
-    if(descs.some(descriptionHasOfficialP)) return;
+    if(descs.some(descriptionHasPData)) return;
     rows.push({id, photos:src.photos, excel:src.excel, defectMode, descriptions:descs});
   });
   return rows;
 }
+function pMarkHtml(alias){
+  const cls=alias?'p-mark p-mark-alias':'p-mark';
+  const title=alias?'非名單 P 項（Health／Structure／Form）':'官方 P 項（Health／Structure／Form）';
+  return ' <span class="'+cls+'" title="'+esc(title)+'">P</span>';
+}
+function defectPartHtml(part){
+  const t=String(part||"").trim();
+  if(!t) return "";
+  const official=isExactOfficialCaption(t);
+  const alias=!official && isUnofficialPAlias(t);
+  let html=esc(t);
+  if(!official) html='<span class="caption-unofficial">'+html+'</span>';
+  if(isOfficialPItem(t) || alias) html+=pMarkHtml(!!alias);
+  return html;
+}
 function defectDescWithPMark(text){
+  return renderDefectCaptionHtml(text);
+}
+function renderDefectCaptionHtml(text){
   const s=String(text||"");
   if(!s) return "";
-  if(descriptionHasOfficialP(s)) return esc(s)+' <span class="p-mark" title="官方 P 項（Health／Structure／Form）">P</span>';
-  return esc(s);
+  const re=/[,，;；]+/g;
+  let html="", last=0, m, any=false;
+  while((m=re.exec(s))){
+    const chunk=s.slice(last, m.index);
+    const t=chunk.trim();
+    if(t){
+      const i=chunk.indexOf(t);
+      html+=esc(chunk.slice(0, Math.max(0,i)))+defectPartHtml(t)+esc(chunk.slice(i+t.length));
+      any=true;
+    } else html+=esc(chunk);
+    html+=esc(m[0]);
+    last=m.index+m[0].length;
+  }
+  const tail=s.slice(last);
+  const tt=tail.trim();
+  if(tt){
+    const i=tail.indexOf(tt);
+    html+=esc(tail.slice(0, Math.max(0,i)))+defectPartHtml(tt)+esc(tail.slice(i+tt.length));
+    any=true;
+  } else if(tail) html+=esc(tail);
+  return any?html:defectPartHtml(s);
+}
+function captionCellClass(base, desc){
+  const parts=splitDefectParts(desc);
+  const list=parts.length?parts:[desc];
+  const allUnofficial=list.every(p=>isUnofficialCaption(p));
+  const anyP=list.some(partHasPData);
+  let cls=base;
+  if(allUnofficial) cls+=" cell-unofficial";
+  if(anyP) cls+=" cell-p";
+  return cls;
 }
 function officialContentTokens(s){
   return looseOfficial(s).split(" ").filter(t=>t && !OFFICIAL_SMALL_WORDS.has(t));
@@ -3010,7 +3114,7 @@ function renderMatrix(checkList, P, opt){
   for(let i=1;i<=maxDef;i++) defectHeads.push("Defect "+i);
   const heads=["樹號",...NEED,...defectHeads];
   if(defectMode) heads.push("C 缺陷");
-  let html='<div class="card"><h3 class="info">矩陣預覽（✓ 有　— 欠　數字 = 同角度張數　藍色格 = 缺陷描述）</h3><div class="mtxwrap"><table class="mtx"><thead><tr>';
+  let html='<div class="card"><h3 class="info">矩陣預覽（✓ 有　— 欠　數字 = 同角度張數　藍色格 = 官方描述　綠色格 = 名單外描述）</h3><div class="mtxwrap"><table class="mtx"><thead><tr>';
   heads.forEach(h=>html+=`<th>${esc(h)}</th>`);
   html+="</tr></thead><tbody>";
   checkList.forEach(id=>{
@@ -3031,7 +3135,7 @@ function renderMatrix(checkList, P, opt){
       if(d){
         const desc=defectPhotoLabel(d, id);
         const tip = esc(desc + " ← " + (d.line||""));
-        html+=`<td class="cell-oth${descriptionHasOfficialP(desc)?' cell-p':''}" title="${tip}">${defectDescWithPMark(desc)}</td>`;
+        html+=`<td class="${captionCellClass("cell-oth", desc)}" title="${tip}">${renderDefectCaptionHtml(desc)}</td>`;
       } else if(i===0){
         // Defect 1 required — amber when missing
         html+=`<td class="cell-no">—</td>`;
@@ -3043,15 +3147,15 @@ function renderMatrix(checkList, P, opt){
     if(defectMode){
       const parts=(excelById&&excelById[id])||[];
       if(parts.length){
-        const inner=parts.map(p=>defectDescWithPMark(p)).join(", ");
-        html+=`<td class="cell-c${parts.some(descriptionHasOfficialP)?' cell-p':''}" title="${esc(parts.join(", "))}">${inner}</td>`;
+        const inner=parts.map(p=>renderDefectCaptionHtml(p)).join(", ");
+        html+=`<td class="${captionCellClass("cell-c", parts.join(", "))}" title="${esc(parts.join(", "))}">${inner}</td>`;
       } else {
         html+=`<td class="cell-c"></td>`;
       }
     }
     html+="</tr>";
   });
-  html+="</tbody></table></div><div class='hint'>整行橙色 = 呢棵樹沒有官方 P 項資料。橙色 —／樹號 = 欠標準四張，或欠缺陷相（最少要 1 張；空 Defect 1 會橙）；可以同沒有 P 的整行橙色一齊出現。橙色數字 = 標準四張同一角度多於一張。藍色 Defect 1／2… = 缺陷相描述（相片檔名後綴；滑鼠移上去睇檔名；空 Defect 2+ 唔算欠）。"+ (defectMode?"灰色「C 缺陷」= Excel C 備註（唔會隱藏相片描述）。":"") +" 細字 P = 官方名單喺 Health／Structure／Form 標咗 P（同一格用逗號／分號分開嘅描述會逐項對，其中一項係 P 就會標 P）。左右／上下捲動時，樹號欄同 Tag／Whole view 等欄名會鎖住。</div></div>";
+  html+="</tbody></table></div><div class='hint'>整行橙色 = 呢棵樹沒有官方 P 項資料。橙色 —／樹號 = 欠標準四張，或欠缺陷相（最少要 1 張；空 Defect 1 會橙）；可以同沒有 P 的整行橙色一齊出現。橙色數字 = 標準四張同一角度多於一張。藍色 Defect 1／2… = 官方名單用字嘅缺陷相描述（相片檔名後綴；滑鼠移上去睇檔名；空 Defect 2+ 唔算欠）。綠色字／綠色格 = 唔喺官方缺陷名單嘅描述（錯字、別名都算）。"+ (defectMode?"「C 缺陷」欄同樣：官方用字保持原樣，名單外用綠色。":"") +" 細字 P = Health／Structure／Form 嘅 P（官方名單，或名單外但已設定嘅別名例如 Dead leader）。同一格用逗號／分號分開嘅描述會逐項對，名單外嘅部分用綠色，其中一項係 P 就會標 P。左右／上下捲動時，樹號欄同 Tag／Whole view 等欄名會鎖住。</div></div>";
   document.getElementById("p-matrix").innerHTML=html;
 }
 
@@ -3123,7 +3227,7 @@ function renderLists(S){
   const missingPLines=(S.missingP||[]).map(missingPDisplayLine);
   html+='<div class="grid" style="margin-top:12px">';
   html+=box("沒有 P 項資料","miss", missingPLines, "copyMissingP()");
-  html+='<div class="card"><h3 class="info">P 項說明</h3><p class="hint">官方缺陷若喺 Health／Structure／Form 任何一欄標 P，先算呢棵樹有 P 項資料。同一格用逗號／分號／頓號分開嘅描述會逐項對，其中一項係官方 P 就算有資料。錯字、類似表內但唔啱、同標準四張（Tag／Whole view／Trunk base／Crown）唔算。沒有 P 項嘅樹喺矩陣會整行橙色。每行列出樹號同佢現有嘅描述（無就 —）。</p></div>';
+  html+='<div class="card"><h3 class="info">P 項說明</h3><p class="hint">官方缺陷若喺 Health／Structure／Form 任何一欄標 P，先算呢棵樹有 P 項資料。另外三個唔喺名單嘅別名亦算有 P：Dead leader（Health／Structure／Form）、wound on trunk with decay（Structure）、Co-dominant trunks with narrow angle（Structure）；佢哋會用綠色顯示，唔會加進官方名單。同一格用逗號／分號／頓號分開嘅描述會逐項對，其中一項係 P 就算有資料。錯字、類似表內但唔啱、同標準四張（Tag／Whole view／Trunk base／Crown）唔算（除非係上面嘅別名）。沒有 P 項嘅樹喺矩陣會整行橙色。矩陣入面唔喺官方名單嘅描述用綠色。每行列出樹號同佢現有嘅描述（無就 —）。</p></div>';
   html+="</div>";
   const typoLines=(S.typos||[]).map(typoDisplayLine);
   html+='<div class="grid" style="margin-top:12px">';

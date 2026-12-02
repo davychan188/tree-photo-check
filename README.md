@@ -65,6 +65,7 @@
 
 - 矩陣預覽：樹號 × 角度（有／欠／多張）；缺陷欄列出相片描述（唔只 ✓）；2↔3 另有「C 缺陷」欄
 - 沒有官方 P 項資料（Health／Structure／Form 任何一欄標 P）嘅樹會列出、矩陣整行橙色，並一併匯出 Excel；同一格用逗號分開嘅描述會逐項判斷 P
+- 唔喺官方缺陷名單嘅描述喺矩陣用綠色顯示。Dead leader、wound on trunk with decay、Co-dominant trunks with narrow angle 唔入官方名單（綠色），但分別當 Health+Structure+Form／Structure／Structure 嘅 P 項資料
 - 可篩選「沒有 P 的樹」同「不齊相的樹」（可聯集）；矩陣、清單、Excel 匯出跟住而家嘅篩選
 - 欠相清單、WhatsApp／電郵短訊
 - 數字後格式差異（`_Whole view` vs ` Whole view`）
