@@ -160,7 +160,7 @@ table.mtx tr.row-nop:hover td.id.id-miss{background:#f97316;color:#7c2d12;font-w
       <label>C Excel（樹號 + 缺陷）</label>
       <textarea id="listC" placeholder="TG-T0175&#9;Co-dominant branches&#10;TG-T0176&#9;Wilted crown&#10;T-2225&#9;Leaning"></textarea>
       <div class="drop" id="dropC">拖 Excel 匯出嘅 .txt／.csv 到此，或 <label style="display:inline;font-weight:700;cursor:pointer;color:#14532d"><input type="file" accept=".txt,.csv,text/plain" onchange="filesToBox(event,'listC',false)">選檔</label></div>
-      <div class="hint">每行「樹號 + 缺陷」（Tab／逗號／空格分隔），例如 <code>TG-T0175&#9;Co-dominant branches</code>。會用樹號對相片，再比 <code>_</code> 後文字；唔使 Tag／Crown 等四張。A／B／C 都會檢查疑似錯字（樹號格式、角度名、缺陷字，例如 AT-O310、Crwon、inc;uded）。相片檔名第一個 <code>_</code> 後面若再提到樹號，而編號方法（補零位數、分隔符、數字位字母 O）同樹號唔同，會當疑似錯字標出；只係大小寫唔同、或格式一樣但棵樹唔喺名單，唔會因為呢項標。欠相片／有 C 無缺陷相可一鍵複製 TSV。類似官方表但唔係表內原文嘅缺陷字會列「類似表內但唔啱」（連建議官方字）。</div>
+      <div class="hint">每行「樹號 + 缺陷」（Tab／逗號／空格分隔），例如 <code>TG-T0175&#9;Co-dominant branches</code>。會用樹號對相片，再比 <code>_</code> 後文字；內容一樣就算對上，格式可以唔同（大細楷、空格／底線／連字號、合併／分拆、次序）；用字唔同就不算。唔使 Tag／Crown 等四張。A／B／C 都會檢查疑似錯字（樹號格式、角度名、缺陷字，例如 AT-O310、Crwon、inc;uded）。相片檔名第一個 <code>_</code> 後面若再提到樹號，而編號方法（補零位數、分隔符、數字位字母 O）同樹號唔同，會當疑似錯字標出；只係大小寫唔同、或格式一樣但棵樹唔喺名單，唔會因為呢項標。欠相片／有 C 無缺陷相可一鍵複製 TSV。類似官方表但唔係表內原文嘅缺陷字會列「類似表內但唔啱」（連建議官方字）。</div>
     </div>
   </div>
   <div id="ffInputs" class="grid" style="display:none">
@@ -1004,18 +1004,45 @@ function normDefect(s){
 function splitDefectParts(s){
   return String(s||"").split(/[,，;；]+/).map(x=>x.trim()).filter(Boolean);
 }
+/** Strip trailing (1)/(2) copy numbers and one layer of wrapping brackets, repeatedly. Does not drop real words. */
+function stripDefectDecorators(s){
+  let t=String(s||"").trim();
+  let prev="";
+  while(t && t!==prev){
+    prev=t;
+    t=t.replace(/\s*[\(（]\s*\d+\s*[\)）]\s*$/u, "").trim();
+    const wrapped=t.match(/^[(\[（【]([\s\S]*)[)\]）】]$/u);
+    if(wrapped) t=wrapped[1].trim();
+  }
+  return t;
+}
+/** Split C text and/or photo suffixes into defect units (comma / semicolon), after stripping decorators. */
+function flattenDefectParts(textOrList){
+  const inputs=Array.isArray(textOrList)?textOrList:[textOrList];
+  const out=[];
+  inputs.forEach(item=>{
+    if(item==null || item==="") return;
+    const raw=stripDefectDecorators(String(item));
+    if(!raw) return;
+    splitDefectParts(raw).forEach(p=>{
+      const u=stripDefectDecorators(p);
+      if(u) out.push(u);
+    });
+  });
+  return out;
+}
 function defectMatch(a,b){
-  const x=normDefect(a), y=normDefect(b);
+  const x=normDefect(stripDefectDecorators(a)), y=normDefect(stripDefectDecorators(b));
   if(!x||!y) return false;
   if(x===y) return true;
   // hyphen/space only: "Co-dominant" ≡ "Co dominant" — never substring (leaning ≠ leanings)
   if(x.replace(/\s+/g,"")===y.replace(/\s+/g,"")) return true;
   return false;
 }
-/** Exact multiset: every C part ↔ one B suffix (normDefect), no leftovers. */
+/** Content-equal multiset: format may differ (case, _ / - / space, punctuation, (1)/(2), split vs combined, order). Wording must match; no leftovers. */
 function defectsExactEqual(excelText, suffixes){
-  const parts=splitDefectParts(excelText);
-  const sufs=(suffixes||[]).map(s=>String(s||"").trim()).filter(Boolean);
+  const parts=flattenDefectParts(excelText);
+  const sufs=flattenDefectParts(suffixes);
   if(!parts.length || !sufs.length || parts.length!==sufs.length) return false;
   const used=new Set();
   for(const part of parts){
@@ -2668,12 +2695,12 @@ function renderDefect(D){
     return `${o.id}  |  C: ${o.excel||"—"}  |  B_後: ${ph}`;
   };
   let html=`<div class="card"><h3 class="info">2↔3 結果（B 相片 ↔ C Excel）</h3>
-    <p class="hint">C 每行「樹號 + 缺陷」用樹號對 B；再比相片 <code>_</code> 後文字（正規化後須完全一致：大小寫／標點／空格／底線可忽略；單複數唔同就算唔啱；C 多個缺陷可用逗號寫喺同一格，或同一樹號多行；合併後須同 B 各張一一對上）。若 C 無樹號，退回同 A 次序對。勾選時略過 Tag／Whole view／Trunk base／Crown。A／B／C 都會檢查疑似錯字。檔名只寫 Trunk（唔係 Trunk base）會提示。同一角度大細楷唔一樣（例如 Trunk base／Trunk Base）會列喺「大細楷唔一致」。類似官方 description 但唔係表內原文會列「類似表內但唔啱」。冇任何官方 P 項（Health／Structure／Form）嘅樹會列「沒有 P 項資料」（相片描述或 C 備註其中一邊有 P 就算有資料）。</p>
+    <p class="hint">C 每行「樹號 + 缺陷」用樹號對 B；再比相片 <code>_</code> 後文字：內容一樣就算對上，格式可以唔同（大細楷、空格／底線／連字號、標點、外層括號、檔名 <code>(1)</code>／<code>(2)</code>、逗號或分號合併／分開、次序唔同）。用字唔同就不算（例如 Leanings ≠ Leaning、Crown in conflict with building ≠ Crown conflict with building、tree base ≠ Trunk base）。C 多個缺陷可用逗號寫喺同一格，或同一樹號多行。若 C 無樹號，退回同 A 次序對。勾選時略過 Tag／Whole view／Trunk base／Crown。A／B／C 都會檢查疑似錯字。檔名只寫 Trunk（唔係 Trunk base）會提示。同一角度大細楷唔一樣（例如 Trunk base／Trunk Base）會列喺「大細楷唔一致」。類似官方 description 但唔係表內原文會列「類似表內但唔啱」。冇任何官方 P 項（Health／Structure／Form）嘅樹會列「沒有 P 項資料」（相片描述或 C 備註其中一邊有 P 就算有資料）。</p>
     <p class="hint">C 樹號 ${D.treeCount}　／　C 行 ${D.excelCount}　／　${D.pairedById?'按樹號對':'按次序對'}${(!D.pairedById && D.treeCount!==D.excelCount)?' <b class="miss">行數唔同</b>':''}</p>
   </div><div class="grid">`;
   const missingPLines=(D.missingP||[]).map(missingPDisplayLine);
   html+=box("沒有 P 項資料","miss", missingPLines, "copyMissingP()");
-  html+=box("對上（B 嘅 _後 = C 嘅缺陷）","ok", D.matched.map(line));
+  html+=box("對上（內容一樣就算，格式可以唔同）","ok", D.matched.map(line));
   html+=box("唔啱（C 有字但同 B 唔同）","miss", D.mismatch.map(line), "copyMismatch()");
   html+=box("疑似錯字","warn", (D.typos||[]).map(typoDisplayLine), "copyTypos()");
   html+=box("類似表內但唔啱","warn", (D.officialNear||[]).map(officialNearDisplayLine), "copyOfficialNear()");

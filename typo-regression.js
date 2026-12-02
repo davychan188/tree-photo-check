@@ -53,7 +53,11 @@ const {
   isUnofficialPAlias,
   isExactOfficialCaption,
   renderDefectCaptionHtml,
-  officialCanonical
+  officialCanonical,
+  defectsExactEqual,
+  defectMatch,
+  flattenDefectParts,
+  buildDefectCompare
 } = context;
 
 let failed = 0;
@@ -492,6 +496,50 @@ assert("Wound with decay on trunk not alias", isUnofficialPAlias("Wound with dec
 }
 // Near/typo wording is green and does not count as official or as these aliases
 assert("Dead leder typo is unofficial not alias P", isUnofficialCaption("Dead leder")===true && isUnofficialPAlias("Dead leder")===false && descriptionHasPData("Dead leder")===false);
+
+
+
+// 2↔3: format-only differences match; real wording differences do not
+assert("defectMatch case", defectMatch("Trunk Base", "trunk base")===true);
+assert("defectMatch underscore vs space", defectMatch("Cavity_on_trunk", "Cavity on trunk")===true);
+assert("defectMatch hyphen vs space", defectMatch("Cavity-on-trunk", "Cavity on trunk")===true);
+assert("defectMatch Co-dominant hyphen", defectMatch("Co-dominant branches", "Co dominant branches")===true);
+assert("defectsExactEqual underscore filename form", defectsExactEqual("Cavity on trunk", ["Cavity_on_trunk"])===true);
+assert("defectsExactEqual trailing (1)", defectsExactEqual("Cavity on trunk", ["Cavity on trunk (1)"])===true);
+assert("defectsExactEqual trailing (2) glued", defectsExactEqual("Cavity on trunk", ["Cavity on trunk(2)"])===true);
+assert("defectsExactEqual wrapping brackets", defectsExactEqual("(Cavity on trunk)", ["Cavity on trunk"])===true);
+assert("defectsExactEqual C combined vs two suffixes", defectsExactEqual("Imbalanced crown, Dead twigs", ["Imbalanced crown", "Dead twigs"])===true);
+assert("defectsExactEqual one combined suffix vs C parts", defectsExactEqual("Imbalanced crown, Dead twigs", ["Imbalanced crown, Dead twigs"])===true);
+assert("defectsExactEqual semicolon and order", defectsExactEqual("Dead twigs; Imbalanced crown", ["Imbalanced crown", "Dead twigs"])===true);
+assert("defectsExactEqual Chinese comma and order", defectsExactEqual("Imbalanced crown，Dead twigs", ["Dead twigs", "Imbalanced crown"])===true);
+assert("flatten combined suffix has two parts", flattenDefectParts(["Imbalanced crown, Dead twigs"]).length===2);
+assert("Leanings ≠ Leaning", defectMatch("Leanings", "Leaning")===false);
+assert("Crown in conflict ≠ Crown conflict", defectMatch("Crown in conflict with building", "Crown conflict with building")===false);
+assert("tree base ≠ Trunk base", defectMatch("tree base", "Trunk base")===false);
+assert("defectsExactEqual Leanings not Leaning", defectsExactEqual("Leaning", ["Leanings"])===false);
+assert("defectsExactEqual leftover part not equal", defectsExactEqual("Imbalanced crown, Dead twigs", ["Imbalanced crown"])===false);
+assert("defectsExactEqual extra photo not equal", defectsExactEqual("Cavity on trunk", ["Cavity on trunk", "Dead branch"])===false);
+{
+  const A=parseTrees("TG-T1001\nTG-T1002\nTG-T1003\n", false);
+  const P=parsePhotos(
+    "TG-T1001_Cavity_on_trunk(1).jpg\nTG-T1001_Tag.jpg\n"+
+    "TG-T1002_Imbalanced crown.jpg\nTG-T1002_Dead twigs.jpg\n"+
+    "TG-T1003_Crown in conflict with building.jpg\n",
+    false, true
+  );
+  const excel=parseExcelLines(
+    "TG-T1001\tCavity on trunk\n"+
+    "TG-T1002\tDead twigs, Imbalanced crown\n"+
+    "TG-T1003\tCrown conflict with building\n",
+    false
+  );
+  const D=buildDefectCompare(A, P, excel, A.uniq, true);
+  const matched=new Set((D.matched||[]).map(o=>o.id));
+  const mismatch=new Set((D.mismatch||[]).map(o=>o.id));
+  assert("2↔3 format-only Cavity_on_trunk(1) 對上", matched.has("TG-T1001") && !mismatch.has("TG-T1001"), JSON.stringify(D.matched)+" | "+JSON.stringify(D.mismatch));
+  assert("2↔3 split/order 對上", matched.has("TG-T1002") && !mismatch.has("TG-T1002"), JSON.stringify(D.matched));
+  assert("2↔3 wording difference 唔啱", mismatch.has("TG-T1003") && !matched.has("TG-T1003"), JSON.stringify(D.mismatch));
+}
 
 
 if (failed) {
