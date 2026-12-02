@@ -64,6 +64,37 @@ table.mtx td.cell-more,table.mtx tr:nth-child(even) td.cell-more,table.mtx tr:ho
 table.mtx td.cell-oth,table.mtx tr:nth-child(even) td.cell-oth,table.mtx tr:hover td.cell-oth{background:#e0e7ff;color:#1e3a8a;white-space:normal;text-align:left;max-width:16em;line-height:1.35;font-weight:600;vertical-align:middle;word-break:break-word}
 table.mtx td.cell-c,table.mtx tr:nth-child(even) td.cell-c,table.mtx tr:hover td.cell-c{background:#f1f5f9;color:#334155;white-space:normal;text-align:left;max-width:18em;line-height:1.35;font-weight:600;vertical-align:middle;word-break:break-word}
 table.mtx .p-mark{display:inline-block;font-size:9px;font-weight:800;line-height:1;color:#1e3a8a;border:1px solid #93c5fd;background:#eff6ff;border-radius:3px;padding:1px 3px;margin-left:3px;vertical-align:super}
+/* Whole-row orange: tree has no official P-item data. Must beat even-row / hover / cell colors. */
+table.mtx tr.row-nop td,
+table.mtx tr.row-nop:nth-child(even) td,
+table.mtx tr.row-nop:hover td{background:#ffcc80;color:#9a3412}
+table.mtx tr.row-nop td.id,
+table.mtx tr.row-nop:nth-child(even) td.id,
+table.mtx tr.row-nop:hover td.id{background:#ffb020;color:#7c2d12;box-shadow:inset 4px 0 0 #c2410c, 2px 0 0 var(--line)}
+table.mtx tr.row-nop td.cell-ok,
+table.mtx tr.row-nop:nth-child(even) td.cell-ok,
+table.mtx tr.row-nop:hover td.cell-ok,
+table.mtx tr.row-nop td.cell-oth,
+table.mtx tr.row-nop:nth-child(even) td.cell-oth,
+table.mtx tr.row-nop:hover td.cell-oth,
+table.mtx tr.row-nop td.cell-c,
+table.mtx tr.row-nop:nth-child(even) td.cell-c,
+table.mtx tr.row-nop:hover td.cell-c,
+table.mtx tr.row-nop td.cell-more,
+table.mtx tr.row-nop:nth-child(even) td.cell-more,
+table.mtx tr.row-nop:hover td.cell-more{background:#ffcc80;color:#9a3412}
+/* Missing standard photos / empty Defect 1 stay a deeper amber, including on no-P rows */
+table.mtx tr.row-nop td.cell-no,
+table.mtx tr.row-nop:nth-child(even) td.cell-no,
+table.mtx tr.row-nop:hover td.cell-no,
+table.mtx tr.row-nop td.id.id-miss,
+table.mtx tr.row-nop:nth-child(even) td.id.id-miss,
+table.mtx tr.row-nop:hover td.id.id-miss{background:#f97316;color:#7c2d12;font-weight:700}
+.view-filters{display:none;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 12px;padding:10px 12px;background:#fff;border-radius:12px;font-size:13px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.view-filters.on{display:flex}
+.view-filters .view-filters-label{font-weight:800;color:#14532d}
+.view-filters label{font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.view-filters #viewFilterStatus{margin:0;color:#64748b}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .tab{border:0;background:#e2e8f0;border-radius:999px;padding:6px 12px;cursor:pointer;font-size:13px}
 .tab.on{background:var(--g);color:#fff;font-weight:700}
@@ -153,6 +184,12 @@ table.mtx .p-mark{display:inline-block;font-size:9px;font-weight:800;line-height
     <button class="btn btn2" type="button" onclick="exportExcel()" title="匯出當前模式結果為 .xlsx">匯出 Excel</button>
   </div>
   <div class="kpis" id="kpis"></div>
+  <div id="viewFilters" class="view-filters">
+    <span class="view-filters-label">顯示範圍</span>
+    <label><input type="checkbox" id="filterNoP" onchange="onViewFilterChange()"/> 沒有 P 的樹</label>
+    <label><input type="checkbox" id="filterIncomplete" onchange="onViewFilterChange()"/> 不齊相的樹（欠標準四張或欠 Defect 1）</label>
+    <span class="hint" id="viewFilterStatus">預設顯示全部。兩邊都勾就顯示兩者（聯集）。</span>
+  </div>
   <div id="warnNoUnderscore" style="display:none;margin:12px 0"></div>
   <div class="tabs">
     <button class="tab on" data-p="matrix" onclick="tab(this)">矩陣</button>
@@ -1785,12 +1822,18 @@ function collectTreeDefectSources(id, P, excelById, defectMode){
   const cParts=(defectMode && excelById && excelById[id]) ? excelById[id].slice() : [];
   return {photos, excel:cParts};
 }
+/** Split a photo suffix / C cell on the same separators as splitDefectParts, then test each part. */
+function descriptionHasOfficialP(s){
+  const parts=splitDefectParts(s);
+  if(!parts.length) return isOfficialPItem(s);
+  return parts.some(isOfficialPItem);
+}
 function treeHasOfficialP(id, P, excel, opt){
   const defectMode=!!(opt&&opt.defectMode);
   const excelById=(opt&&opt.excelById)||(defectMode?excelDefectPartsById(excel):null);
   const src=collectTreeDefectSources(id, P, excelById, defectMode);
   const descs=defectMode ? src.photos.concat(src.excel) : src.photos;
-  return descs.some(isOfficialPItem);
+  return descs.some(descriptionHasOfficialP);
 }
 function missingPDisplayLine(row){
   const photos=(row&&row.photos)||[];
@@ -1809,7 +1852,7 @@ function listTreesMissingP(checkList, P, excel, opt){
   (checkList||[]).forEach(id=>{
     const src=collectTreeDefectSources(id, P, excelById, defectMode);
     const descs=defectMode ? src.photos.concat(src.excel) : src.photos;
-    if(descs.some(isOfficialPItem)) return;
+    if(descs.some(descriptionHasOfficialP)) return;
     rows.push({id, photos:src.photos, excel:src.excel, defectMode, descriptions:descs});
   });
   return rows;
@@ -1817,7 +1860,7 @@ function listTreesMissingP(checkList, P, excel, opt){
 function defectDescWithPMark(text){
   const s=String(text||"");
   if(!s) return "";
-  if(isOfficialPItem(s)) return esc(s)+' <span class="p-mark" title="官方 P 項（Health／Structure／Form）">P</span>';
+  if(descriptionHasOfficialP(s)) return esc(s)+' <span class="p-mark" title="官方 P 項（Health／Structure／Form）">P</span>';
   return esc(s);
 }
 function officialContentTokens(s){
@@ -2075,27 +2118,31 @@ function copyToClipboard(text, n){
 }
 function buildMissingPhotoTSV(){
   if(!last) run();
+  const viewSet=viewSetForExport();
   const rows=[["樹號","欠乜"]];
-  (last.incomplete||[]).forEach(x=>rows.push([x.id, (x.miss||[]).join("、")]));
+  filterArrayByView(last.incomplete||[], viewSet).forEach(x=>rows.push([x.id, (x.miss||[]).join("、")]));
   return rows;
 }
 function buildOnlyATSV(){
   if(!last) run();
+  const viewSet=viewSetForExport();
   const missWhat=(last.mode==="f3" && last.shotCols && last.shotCols.length)?last.shotCols.join("、"):NEED.join("、");
   const rows=[["樹號","欠乜"]];
-  (last.onlyA||[]).forEach(id=>rows.push([id, missWhat]));
+  filterArrayByView(last.onlyA||[], viewSet).forEach(id=>rows.push([id, missWhat]));
   return rows;
 }
 function buildNoDefectPhotoTSV(){
   if(!last) run();
+  const viewSet=viewSetForExport();
   const rows=[["樹號","C 缺陷"]];
-  ((last.defect&&last.defect.noPhoto)||[]).forEach(o=>rows.push([o.id||"", o.excel||""]));
+  filterArrayByView((last.defect&&last.defect.noPhoto)||[], viewSet).forEach(o=>rows.push([o.id||"", o.excel||""]));
   return rows;
 }
 function buildMismatchTSV(){
   if(!last) run();
+  const viewSet=viewSetForExport();
   const rows=[["樹號","C 缺陷","B_後"]];
-  ((last.defect&&last.defect.mismatch)||[]).forEach(o=>{
+  filterArrayByView((last.defect&&last.defect.mismatch)||[], viewSet).forEach(o=>{
     const ph=(o.suffixes||(o.photos||[]).map(p=>p.suf||p)).filter(Boolean).join(" | ");
     rows.push([o.id||"", o.excel||"", ph]);
   });
@@ -2103,8 +2150,9 @@ function buildMismatchTSV(){
 }
 function buildTyposTSV(){
   if(!last) run();
+  const viewSet=viewSetForExport();
   const rows=[["堆","樹號","內容","建議","原因"]];
-  (last.typos||[]).forEach(t=>{
+  filterArrayByView(last.typos||[], viewSet).forEach(t=>{
     rows.push([t.side||"", t.id||"", t.word||t.text||"", t.suggestion||"", t.reason||""]);
   });
   return rows;
@@ -2117,8 +2165,9 @@ function copyTypos(){ const rows=buildTyposTSV(); copyToClipboard(rowsToTSV(rows
 
 function buildOfficialNearTSV(){
   if(!last) run();
+  const viewSet=viewSetForExport();
   const rows=[["樹號","實際字","建議官方字","來源","檔名／原文"]];
-  (last.officialNear||[]).forEach(r=>{
+  filterArrayByView(last.officialNear||[], viewSet).forEach(r=>{
     rows.push([r.id||"", r.actual||"", r.suggestion||"", r.side||"", r.source||""]);
   });
   return rows;
@@ -2129,7 +2178,8 @@ function buildMissingPTSV(){
   if(!last) run();
   const defectMode=(last&&last.mode==="defect")||((last.missingP||[])[0]&&(last.missingP||[])[0].defectMode);
   const rows=defectMode?[["樹號","相片缺陷","C 缺陷"]]:[["樹號","缺陷描述"]];
-  (last.missingP||[]).forEach(r=>{
+  const viewSet=viewSetForExport();
+  filterArrayByView(last.missingP||[], viewSet).forEach(r=>{
     const photos=(r.photos&&r.photos.length)?r.photos.join(", "):"—";
     if(defectMode) rows.push([r.id||"", photos, (r.excel&&r.excel.length)?r.excel.join(", "):"—"]);
     else rows.push([r.id||"", photos]);
@@ -2137,10 +2187,146 @@ function buildMissingPTSV(){
   return rows;
 }
 function copyMissingP(){ const rows=buildMissingPTSV(); copyToClipboard(rowsToTSV(rows), Math.max(0,rows.length-1)); }
+
+function viewFilterFlags(){
+  return {
+    noP:!!(document.getElementById("filterNoP")||{}).checked,
+    incomplete:!!(document.getElementById("filterIncomplete")||{}).checked
+  };
+}
+function treeIsIncompletePhotos(id, P){
+  const rec=P&&P.byTree&&P.byTree[id];
+  const needMiss=NEED.some(t=>{
+    const n=rec&&rec.byNeed&&rec.byNeed[t]?rec.byNeed[t].length:(rec&&rec.typeCnt&&rec.typeCnt[t]?rec.typeCnt[t]:0);
+    return !n;
+  });
+  const defCount=rec && rec.defects ? rec.defects.length : 0;
+  return needMiss || defCount===0;
+}
+function applyTreeViewFilter(checkList, P, excel, opt){
+  opt=opt||{};
+  const flags=opt.flags||viewFilterFlags();
+  const list=(checkList||[]).slice();
+  if(!flags.noP && !flags.incomplete) return list;
+  const missingPIds=new Set((opt.missingP||listTreesMissingP(list, P, excel, opt)).map(r=>r.id));
+  return list.filter(id=>{
+    const a=flags.noP && missingPIds.has(id);
+    const b=flags.incomplete && treeIsIncompletePhotos(id, P);
+    if(flags.noP && flags.incomplete) return a || b;
+    if(flags.noP) return a;
+    return b;
+  });
+}
+function currentViewList(){
+  if(!last||!last.P) return [];
+  return applyTreeViewFilter(last.checkList||[], last.P, last.excel, {
+    defectMode:last.mode==="defect",
+    missingP:last.missingP
+  });
+}
+function currentViewSet(){
+  const flags=viewFilterFlags();
+  if(!flags.noP && !flags.incomplete) return null;
+  return new Set(currentViewList());
+}
+function viewSetForExport(){
+  if(!last || (last.mode!=="defect" && last.mode!=="four")) return null;
+  return currentViewSet();
+}
+function keepViewId(id, viewSet){
+  if(!viewSet) return true;
+  return viewSet.has(id);
+}
+function lineTreeId(line){
+  const m=String(line||"").match(/^(\S+)\s+\|/);
+  return m?m[1]:"";
+}
+function showViewFilters(on){
+  const el=document.getElementById("viewFilters");
+  if(!el) return;
+  el.classList.toggle("on", !!on);
+  if(!on) return;
+  const total=(last&&last.checkList||[]).length;
+  const view=on&&last?currentViewList().length:0;
+  const st=document.getElementById("viewFilterStatus");
+  if(!st) return;
+  const flags=viewFilterFlags();
+  if(!flags.noP && !flags.incomplete) st.textContent="預設顯示全部。兩邊都勾就顯示兩者（聯集）。";
+  else{
+    const bits=[];
+    if(flags.noP) bits.push("沒有 P 的樹");
+    if(flags.incomplete) bits.push("不齊相的樹");
+    const how=bits.length===2?bits.join(" ∪ "):bits[0];
+    st.textContent="而家顯示 "+view+"／"+total+" 棵（"+how+"）。";
+  }
+}
+function onViewFilterChange(){
+  if(!last) return;
+  if(last.mode==="defect" || last.mode==="four") rerenderFromLast();
+}
+function filterArrayByView(arr, viewSet, idOf){
+  if(!viewSet) return arr||[];
+  return (arr||[]).filter(x=>{
+    const id=idOf?idOf(x): (x&&typeof x==="object" ? x.id : x);
+    if(!id) return true;
+    return viewSet.has(id);
+  });
+}
+function rerenderFromLast(){
+  if(!last||!last.P) return;
+  const P=last.P;
+  const defectMode=last.mode==="defect";
+  const view=currentViewList();
+  const viewSet=currentViewSet();
+  renderMatrix(view, P, {defectMode, excel:last.excel||[]});
+  if(defectMode){
+    const D=last.defect||{};
+    const filt={
+      matched:filterArrayByView(D.matched, viewSet),
+      mismatch:filterArrayByView(D.mismatch, viewSet),
+      blankExcel:filterArrayByView(D.blankExcel, viewSet),
+      noPhoto:filterArrayByView(D.noPhoto, viewSet),
+      noExcel:filterArrayByView(D.noExcel, viewSet),
+      extras:filterArrayByView(D.extras, viewSet),
+      typos:filterArrayByView(D.typos||last.typos, viewSet),
+      officialNear:filterArrayByView(D.officialNear||last.officialNear, viewSet),
+      bareTrunk:filterArrayByView(D.bareTrunk||P.bareTrunk, viewSet, lineTreeId),
+      caseInconsistent:filterArrayByView(D.caseInconsistent||P.caseInconsistent, viewSet, lineTreeId),
+      missingP:filterArrayByView(last.missingP, viewSet),
+      treeCount:D.treeCount,
+      excelCount:D.excelCount,
+      pairedById:D.pairedById,
+      stdSkipped:D.stdSkipped
+    };
+    renderDefect(filt);
+  } else {
+    renderDefect(null);
+  }
+  const onlyA=filterArrayByView(last.onlyA, viewSet);
+  const onlyP=filterArrayByView(last.onlyP, viewSet);
+  const Pview=viewSet?Object.assign({}, P, {
+    bareTrunk:filterArrayByView(P.bareTrunk, viewSet, lineTreeId),
+    caseInconsistent:filterArrayByView(P.caseInconsistent, viewSet, lineTreeId),
+    noUnderscore:P.noUnderscore||[],
+    unknown:P.unknown||[]
+  }):P;
+  renderDiff({onlyA, onlyP, P:Pview, A:last.A});
+  renderLists({
+    complete:filterArrayByView(last.complete, viewSet),
+    incomplete:filterArrayByView(last.incomplete, viewSet),
+    onlyA, onlyP, P:Pview, A:last.A,
+    showUnknown:last.showUnknown,
+    checkList:view,
+    typos:filterArrayByView(last.typos, viewSet),
+    officialNear:filterArrayByView(last.officialNear, viewSet),
+    missingP:filterArrayByView(last.missingP, viewSet)
+  });
+  showViewFilters(true);
+}
 function buildBareTrunkTSV(){
   if(!last) run();
   const rows=[["樹號","提示","檔名"]];
-  ((last.P&&last.P.bareTrunk)||[]).forEach(line=>{
+  filterArrayByView((last.P&&last.P.bareTrunk)||[], viewSetForExport(), lineTreeId).forEach(line=>{
     // "ID  |  Trunk ← file（…）"
     const m=String(line).match(/^(\S+)\s+\|\s+Trunk ← (.+?)（/);
     if(m) rows.push([m[1], "Trunk ≠ Trunk base", m[2]]);
@@ -2152,7 +2338,7 @@ function copyBareTrunk(){ const rows=buildBareTrunkTSV(); copyToClipboard(rowsTo
 function buildCaseInconsistentTSV(){
   if(!last) run();
   const rows=[["樹號","寫法","檔名","多數寫法"]];
-  ((last.P&&last.P.caseInconsistent)||[]).forEach(line=>{
+  filterArrayByView((last.P&&last.P.caseInconsistent)||[], viewSetForExport(), lineTreeId).forEach(line=>{
     // ID  |  「casing」← file（多數寫「maj」×N）
     const m=String(line).match(/^(\S+)\s+\|\s+「(.+?)」←\s+(.+?)（多數寫「(.+?)」/);
     if(m) rows.push([m[1], m[2], m[3], m[4]]);
@@ -2406,12 +2592,13 @@ function defectRows(){
     if(!photos.length){ rows.push([status,o.id||"",o.excel||"","",""]); return; }
     photos.forEach(p=>rows.push([status,o.id||"",o.excel||"",p.suf||"",p.fn||""]));
   };
-  last.defect.matched.forEach(o=>push("對上",o));
-  last.defect.mismatch.forEach(o=>push("唔啱",o));
-  (last.defect.blankExcel||[]).forEach(o=>push("C空白",o));
-  last.defect.noPhoto.forEach(o=>push("無缺陷相",o));
-  last.defect.noExcel.forEach(o=>push("無C",o));
-  (last.defect.extras||[]).forEach(x=>rows.push(["其他",x.id,"",x.suf,x.fn]));
+  const viewSet=viewSetForExport();
+  filterArrayByView(last.defect.matched, viewSet).forEach(o=>push("對上",o));
+  filterArrayByView(last.defect.mismatch, viewSet).forEach(o=>push("唔啱",o));
+  filterArrayByView(last.defect.blankExcel||[], viewSet).forEach(o=>push("C空白",o));
+  filterArrayByView(last.defect.noPhoto, viewSet).forEach(o=>push("無缺陷相",o));
+  filterArrayByView(last.defect.noExcel, viewSet).forEach(o=>push("無C",o));
+  filterArrayByView(last.defect.extras||[], viewSet).forEach(x=>rows.push(["其他",x.id,"",x.suf,x.fn]));
   return rows;
 }
 function dlDefect(){
@@ -2642,6 +2829,7 @@ function run(){
     const F2=parseFilenameList((document.getElementById("listF2")||{}).value||"", filterJunk);
     const folders=compareFolderNames(F1, F2);
     last={mode:"folders", folders, F1, F2, A:null, P:null, excel:[], complete:[], incomplete:[], onlyA:[], onlyP:[], typos:[], defect:null, showUnknown, showFmt};
+    showViewFilters(false);
     document.getElementById("kpis").innerHTML=`
       <div class="kpi"><b>${F1.names.length}</b><span>資料夾1</span></div>
       <div class="kpi"><b>${F2.names.length}</b><span>資料夾2</span></div>
@@ -2679,6 +2867,7 @@ function run(){
     }
     const typos=collectF3Typos(A, P, slash);
     last={mode:"f3", A, P, excel:[], complete, incomplete, onlyA, onlyP, checkList, shotCols, typos, badFormat:P.badFormat||[], showUnknown, showFmt, defect:null};
+    showViewFilters(false);
     document.getElementById("kpis").innerHTML=`
       <div class="kpi"><b>${A.uniq.length}</b><span>A 樹數</span></div>
       <div class="kpi"><b>${complete.length}</b><span>有齊 3 張</span></div>
@@ -2726,7 +2915,17 @@ function run(){
     defect.caseInconsistent=P.caseInconsistent||[];
     const missingP=listTreesMissingP(mtxList, P, excel, {defectMode:true});
     defect.missingP=missingP;
-    last={mode:"defect", A,P,excel,checkList:mtxList,onlyA,onlyP,defect,typos,officialNear,missingP,complete:[],incomplete:[],showUnknown,showFmt};
+    const complete=[], incomplete=[];
+    for(const id of mtxList){
+      const rec=P.byTree[id];
+      const have=rec?Array.from(rec.types):[];
+      const miss=NEED.filter(t=>!have.includes(t));
+      const defCount=rec && rec.defects ? rec.defects.length : 0;
+      if(defCount===0) miss.push("Defect");
+      if(!rec || miss.length) incomplete.push({id,miss,have,extras:rec?rec.extras||[]:[],files:rec?rec.files:[],byNeed:rec?rec.byNeed:{}});
+      else complete.push({id,have,extras:rec.extras,files:rec.files,byNeed:rec.byNeed});
+    }
+    last={mode:"defect", A,P,excel,checkList:mtxList,onlyA,onlyP,defect,typos,officialNear,missingP,complete,incomplete,showUnknown,showFmt};
     const noU=(P.noUnderscore||[]).length;
     const blankN=(defect.blankExcel||[]).length;
     const typoN=typos.length;
@@ -2745,10 +2944,7 @@ function run(){
       <div class="kpi"><b>${noU}</b><span>樹號後無 _</span></div>`;
     warnNoUnderscore(P);
     if(noU) alert("有 "+noU+" 個檔名喺樹號後面冇用 _ 分隔，請睇下方紅色提示。");
-    renderMatrix(mtxList, P, {defectMode:true, excel});
-    renderDefect(defect);
-    renderDiff({onlyA,onlyP,P,A});
-    renderLists({complete:[],incomplete:[],onlyA,onlyP,P,A,showUnknown,checkList:mtxList,typos,officialNear,missingP});
+    rerenderFromLast();
     // keep rename/fmt quiet unless asked
     const pr=document.getElementById("p-rename"); if(pr) pr.innerHTML="";
     const pf=document.getElementById("p-fmt"); if(pf) pf.innerHTML="";
@@ -2788,10 +2984,7 @@ function run(){
     <div class="kpi"><b>${noU}</b><span>樹號後無 _</span></div>`;
   warnNoUnderscore(P);
   if(noU) alert("有 "+noU+" 個檔名喺樹號後面冇用 _ 分隔，請睇下方紅色提示。");
-  renderMatrix(checkList, P, {defectMode:false});
-  renderDefect(null);
-  renderDiff({onlyA,onlyP,P,A});
-  renderLists({complete,incomplete,onlyA,onlyP,P,A,showUnknown,checkList,typos,officialNear,missingP});
+  rerenderFromLast();
   const pr=document.getElementById("p-rename"); if(pr) pr.innerHTML="";
   const pf=document.getElementById("p-fmt"); if(pf) pf.innerHTML="";
   renderFolders(null);
@@ -2825,7 +3018,8 @@ function renderMatrix(checkList, P, opt){
     const needCounts=NEED.map(t=>rec&&rec.byNeed[t]?rec.byNeed[t].length:(rec&&rec.typeCnt[t]?rec.typeCnt[t]:0));
     const defCount=rec && rec.defects ? rec.defects.length : 0;
     const hasMiss=needCounts.some(n=>n===0) || defCount===0;
-    html+=`<tr><td class="id${hasMiss?' id-miss':''}">${esc(id)}</td>`;
+    const noP=!treeHasOfficialP(id, P, opt.excel||[], {defectMode, excelById});
+    html+=`<tr class="${noP?'row-nop':''}"><td class="id${hasMiss?' id-miss':''}">${esc(id)}</td>`;
     NEED.forEach((t,i)=>{
       const n=needCounts[i];
       if(n===1) html+=`<td class="cell-ok">✓</td>`;
@@ -2837,7 +3031,7 @@ function renderMatrix(checkList, P, opt){
       if(d){
         const desc=defectPhotoLabel(d, id);
         const tip = esc(desc + " ← " + (d.line||""));
-        html+=`<td class="cell-oth${isOfficialPItem(desc)?' cell-p':''}" title="${tip}">${defectDescWithPMark(desc)}</td>`;
+        html+=`<td class="cell-oth${descriptionHasOfficialP(desc)?' cell-p':''}" title="${tip}">${defectDescWithPMark(desc)}</td>`;
       } else if(i===0){
         // Defect 1 required — amber when missing
         html+=`<td class="cell-no">—</td>`;
@@ -2850,14 +3044,14 @@ function renderMatrix(checkList, P, opt){
       const parts=(excelById&&excelById[id])||[];
       if(parts.length){
         const inner=parts.map(p=>defectDescWithPMark(p)).join(", ");
-        html+=`<td class="cell-c${parts.some(isOfficialPItem)?' cell-p':''}" title="${esc(parts.join(", "))}">${inner}</td>`;
+        html+=`<td class="cell-c${parts.some(descriptionHasOfficialP)?' cell-p':''}" title="${esc(parts.join(", "))}">${inner}</td>`;
       } else {
         html+=`<td class="cell-c"></td>`;
       }
     }
     html+="</tr>";
   });
-  html+="</tbody></table></div><div class='hint'>橙色 —／樹號 = 欠標準四張，或欠缺陷相（最少要 1 張；空 Defect 1 會橙）。橙色數字 = 標準四張同一角度多於一張。藍色 Defect 1／2… = 缺陷相描述（相片檔名後綴；滑鼠移上去睇檔名；空 Defect 2+ 唔算欠）。"+ (defectMode?"灰色「C 缺陷」= Excel C 備註（唔會隱藏相片描述）。":"") +" 細字 P = 官方名單喺 Health／Structure／Form 標咗 P。左右／上下捲動時，樹號欄同 Tag／Whole view 等欄名會鎖住。</div></div>";
+  html+="</tbody></table></div><div class='hint'>整行橙色 = 呢棵樹沒有官方 P 項資料。橙色 —／樹號 = 欠標準四張，或欠缺陷相（最少要 1 張；空 Defect 1 會橙）；可以同沒有 P 的整行橙色一齊出現。橙色數字 = 標準四張同一角度多於一張。藍色 Defect 1／2… = 缺陷相描述（相片檔名後綴；滑鼠移上去睇檔名；空 Defect 2+ 唔算欠）。"+ (defectMode?"灰色「C 缺陷」= Excel C 備註（唔會隱藏相片描述）。":"") +" 細字 P = 官方名單喺 Health／Structure／Form 標咗 P（同一格用逗號／分號分開嘅描述會逐項對，其中一項係 P 就會標 P）。左右／上下捲動時，樹號欄同 Tag／Whole view 等欄名會鎖住。</div></div>";
   document.getElementById("p-matrix").innerHTML=html;
 }
 
@@ -2929,7 +3123,7 @@ function renderLists(S){
   const missingPLines=(S.missingP||[]).map(missingPDisplayLine);
   html+='<div class="grid" style="margin-top:12px">';
   html+=box("沒有 P 項資料","miss", missingPLines, "copyMissingP()");
-  html+='<div class="card"><h3 class="info">P 項說明</h3><p class="hint">官方缺陷若喺 Health／Structure／Form 任何一欄標 P，先算呢棵樹有 P 項資料。錯字、類似表內但唔啱、同標準四張（Tag／Whole view／Trunk base／Crown）唔算。每行列出樹號同佢現有嘅描述（無就 —）。</p></div>';
+  html+='<div class="card"><h3 class="info">P 項說明</h3><p class="hint">官方缺陷若喺 Health／Structure／Form 任何一欄標 P，先算呢棵樹有 P 項資料。同一格用逗號／分號／頓號分開嘅描述會逐項對，其中一項係官方 P 就算有資料。錯字、類似表內但唔啱、同標準四張（Tag／Whole view／Trunk base／Crown）唔算。沒有 P 項嘅樹喺矩陣會整行橙色。每行列出樹號同佢現有嘅描述（無就 —）。</p></div>';
   html+="</div>";
   const typoLines=(S.typos||[]).map(typoDisplayLine);
   html+='<div class="grid" style="margin-top:12px">';
@@ -3198,7 +3392,7 @@ function excelDateStamp(){
 function matrixRowsFromLast(){
   if(!last||!last.P) return [["樹號"]];
   const P=last.P;
-  const checkList=last.checkList||P.trees||[];
+  const checkList=currentViewList();
   const defectMode=last.mode==="defect";
   const excelById=defectMode?excelDefectPartsById(last.excel||[]):null;
   let maxDef=0;
@@ -3283,7 +3477,7 @@ function exportExcel(){
     sheets.push({name:"矩陣", rows:f3MatrixRowsFromLast()});
     sheets.push({name:"欠相片", rows:buildMissingPhotoTSV()});
     sheets.push({name:"只在A", rows:buildOnlyATSV()});
-    if((last.onlyP||[]).length) sheets.push({name:"只在B", rows:linesToSheet(["樹號"], last.onlyP)});
+    if(filterArrayByView(last.onlyP||[], viewSetForExport()).length) sheets.push({name:"只在B", rows:linesToSheet(["樹號"], filterArrayByView(last.onlyP||[], viewSetForExport()))});
     sheets.push({name:"疑似錯字", rows:buildTyposTSV()});
     if((last.badFormat||[]).length) sheets.push({name:"格式唔啱", rows:linesToSheet(["檔名"], last.badFormat)});
   } else if(mode==="defect"){
@@ -3298,9 +3492,10 @@ function exportExcel(){
     sheets.push({name:"大細楷", rows:buildCaseInconsistentTSV()});
     sheets.push({name:"有C無缺陷相", rows:buildNoDefectPhotoTSV()});
     if(last.defect){
-      const blank=(last.defect.blankExcel||[]).map(o=>[o.id||"", o.excel||""]);
+      const viewSet=viewSetForExport();
+      const blank=filterArrayByView(last.defect.blankExcel||[], viewSet).map(o=>[o.id||"", o.excel||""]);
       sheets.push({name:"C空白", rows:linesToSheet(["樹號","C 缺陷"], blank)});
-      const noEx=(last.defect.noExcel||[]).map(o=>{
+      const noEx=filterArrayByView(last.defect.noExcel||[], viewSet).map(o=>{
         const ph=(o.suffixes||(o.photos||[]).map(p=>p.suf||p)).filter(Boolean).join(" | ");
         return [o.id||"", ph];
       });
@@ -3312,7 +3507,7 @@ function exportExcel(){
     sheets.push({name:"矩陣", rows:matrixRowsFromLast()});
     sheets.push({name:"欠相片", rows:buildMissingPhotoTSV()});
     sheets.push({name:"只在A", rows:buildOnlyATSV()});
-    if((last.onlyP||[]).length) sheets.push({name:"只在B", rows:linesToSheet(["樹號"], last.onlyP)});
+    if(filterArrayByView(last.onlyP||[], viewSetForExport()).length) sheets.push({name:"只在B", rows:linesToSheet(["樹號"], filterArrayByView(last.onlyP||[], viewSetForExport()))});
     sheets.push({name:"Trunk≠base", rows:buildBareTrunkTSV()});
     sheets.push({name:"大細楷", rows:buildCaseInconsistentTSV()});
     sheets.push({name:"疑似錯字", rows:buildTyposTSV()});
@@ -3403,6 +3598,7 @@ function clearAll(){
   const f1=document.getElementById("listF1"); if(f1) f1.value="";
   const f2=document.getElementById("listF2"); if(f2) f2.value="";
   document.getElementById("kpis").innerHTML="";
+  showViewFilters(false);
   const w=document.getElementById("warnNoUnderscore"); if(w){ w.style.display="none"; w.innerHTML=""; }
   ["p-matrix","p-lists","p-defect","p-folders","p-rename","p-fmt","p-diff"].forEach(id=>{ const el=document.getElementById(id); if(el) el.innerHTML=""; });
   last=null;

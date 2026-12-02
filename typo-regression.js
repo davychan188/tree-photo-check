@@ -43,7 +43,11 @@ const {
   resolveOfficialName,
   officialPFlags,
   listTreesMissingP,
-  treeHasOfficialP
+  treeHasOfficialP,
+  descriptionHasOfficialP,
+  defectDescWithPMark,
+  applyTreeViewFilter,
+  treeIsIncompletePhotos
 } = context;
 
 let failed = 0;
@@ -336,6 +340,75 @@ function hasId(rows, id){ return missingIds(rows).includes(id); }
   const excel=parseExcelLines("TG-T0401\tCavity on trunck\n", false);
   const rows=listTreesMissingP(["TG-T0401"], P, excel, {defectMode:true});
   assert("2↔3 typo Cavity on trunck does not count as P", rows.length===1 && rows[0].id==="TG-T0401", JSON.stringify(rows));
+}
+
+
+
+// Combined comma-separated suffix: any official P part counts (T1544)
+const COMBINED = "Imbalanced crown, Dead twigs, Drooping branches, Topped";
+assert("combined suffix is not a single official exact item", !isOfficialExact(COMBINED));
+assert("isOfficialPItem combined whole string false", !isOfficialPItem(COMBINED));
+assert("descriptionHasOfficialP combined suffix true", descriptionHasOfficialP(COMBINED)===true);
+assert("descriptionHasOfficialP Imbalanced crown true", descriptionHasOfficialP("Imbalanced crown")===true);
+assert("descriptionHasOfficialP Dead twigs false", descriptionHasOfficialP("Dead twigs")===false);
+assert("descriptionHasOfficialP Chinese comma combined true", descriptionHasOfficialP("Imbalanced crown，Dead twigs")===true);
+{
+  const P=parsePhotos("TG-T1544_"+COMBINED+".jpg\nTG-T1544_On slope.jpg\n", false, true);
+  const rows=listTreesMissingP(["TG-T1544"], P, [], {defectMode:false});
+  assert("T1544 combined suffix has P (not listed)", rows.length===0, JSON.stringify(rows));
+  assert("T1544 treeHasOfficialP true", treeHasOfficialP("TG-T1544", P, [], {defectMode:false})===true);
+  const mark=defectDescWithPMark(COMBINED);
+  assert("T1544 P mark keeps combined text", mark.indexOf("Imbalanced crown, Dead twigs, Drooping branches, Topped")>=0, mark);
+  assert("T1544 P mark has P badge", /class="p-mark"/.test(mark), mark);
+}
+// T1480-style inexact wording is not P
+assert("Crown in conflict with building not official exact", !isOfficialExact("Crown in conflict with building"));
+assert("Crown conflict with building is official P", isOfficialPItem("Crown conflict with building")===true);
+assert("descriptionHasOfficialP Crown in conflict with building false", descriptionHasOfficialP("Crown in conflict with building")===false);
+{
+  const P=parsePhotos("TG-T1480_Crown in conflict with building.jpg\n", false, true);
+  const rows=listTreesMissingP(["TG-T1480"], P, [], {defectMode:false});
+  assert("T1480 inexact wording listed as no P", hasId(rows,"TG-T1480"), JSON.stringify(rows));
+  assert("T1480 treeHasOfficialP false", treeHasOfficialP("TG-T1480", P, [], {defectMode:false})===false);
+  assert("T1480 no P mark", !/class="p-mark"/.test(defectDescWithPMark("Crown in conflict with building")), defectDescWithPMark("Crown in conflict with building"));
+}
+// Official name with no P flag
+assert("Trunk in conflict with hoarding official exact", isOfficialExact("Trunk in conflict with hoarding"));
+assert("Trunk in conflict with hoarding is not P", isOfficialPItem("Trunk in conflict with hoarding")===false);
+assert("descriptionHasOfficialP Trunk in conflict with hoarding false", descriptionHasOfficialP("Trunk in conflict with hoarding")===false);
+{
+  const P=parsePhotos("TG-T1482_Trunk in conflict with hoarding.jpg\n", false, true);
+  const rows=listTreesMissingP(["TG-T1482"], P, [], {defectMode:false});
+  assert("T1482 official non-P listed", hasId(rows,"TG-T1482"), JSON.stringify(rows));
+  assert("T1482 treeHasOfficialP false", treeHasOfficialP("TG-T1482", P, [], {defectMode:false})===false);
+  assert("T1482 no P mark", !/class="p-mark"/.test(defectDescWithPMark("Trunk in conflict with hoarding")));
+}
+
+// View filters: no-P and incomplete (union when both)
+{
+  const four = (id, types) => types.map(t=>id+"_"+t+".jpg").join("\n");
+  const photos = [
+    four("TG-T0001", ["Tag","Whole view","Trunk base","Crown"])+"\nTG-T0001_Dead branch.jpg",
+    "TG-T0002_Cavity on trunk.jpg",
+    "TG-T0003_Dead branch.jpg",
+    four("TG-T0004", ["Tag","Whole view","Trunk base","Crown"])+"\nTG-T0004_Cavity on trunk.jpg"
+  ].join("\n");
+  const P=parsePhotos(photos+"\n", false, true);
+  const ids=["TG-T0001","TG-T0002","TG-T0003","TG-T0004"];
+  const missingP=listTreesMissingP(ids, P, [], {defectMode:false});
+  assert("filter fixture no-P are T0001 and T0003", missingIds(missingP).slice().sort().join(",")==="TG-T0001,TG-T0003", JSON.stringify(missingP));
+  assert("T0001 complete photos", treeIsIncompletePhotos("TG-T0001", P)===false);
+  assert("T0002 incomplete photos", treeIsIncompletePhotos("TG-T0002", P)===true);
+  assert("T0003 incomplete photos", treeIsIncompletePhotos("TG-T0003", P)===true);
+  assert("T0004 complete photos", treeIsIncompletePhotos("TG-T0004", P)===false);
+  const onlyNoP=applyTreeViewFilter(ids, P, [], {defectMode:false, missingP, flags:{noP:true, incomplete:false}});
+  const onlyMiss=applyTreeViewFilter(ids, P, [], {defectMode:false, missingP, flags:{noP:false, incomplete:true}});
+  const both=applyTreeViewFilter(ids, P, [], {defectMode:false, missingP, flags:{noP:true, incomplete:true}});
+  const none=applyTreeViewFilter(ids, P, [], {defectMode:false, missingP, flags:{noP:false, incomplete:false}});
+  assert("filter no-P only", onlyNoP.join(",")==="TG-T0001,TG-T0003", String(onlyNoP));
+  assert("filter incomplete only", onlyMiss.join(",")==="TG-T0002,TG-T0003", String(onlyMiss));
+  assert("filter union", both.join(",")==="TG-T0001,TG-T0002,TG-T0003", String(both));
+  assert("filter default all", none.join(",")==="TG-T0001,TG-T0002,TG-T0003,TG-T0004", String(none));
 }
 
 
