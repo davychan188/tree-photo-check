@@ -215,7 +215,7 @@ table.mtx tr.row-nop:hover td.id.id-miss{background:#f97316;color:#7c2d12;font-w
 const NEED = ["Tag", "Whole view", "Trunk base", "Crown"];
 const STD_ANGLES = new Set(["TAG","WHOLE VIEW","WHOLEVIEW","WHOLE","TRUNK BASE","TRUNKBASE","CROWN"]);
 
-/** Official DEFECT_LIST (Defect column, 190 items) plus Health/Structure/Form P flags. Embedded so the tool works offline. See defect-list.xlsx. */
+/** Official DEFECT_LIST (Defect column, 196 unique names after merging duplicate Multiple trunks) plus Health/Structure/Form P flags. Embedded so the tool works offline. See defect-list.xlsx. */
 const OFFICIAL_DEFECTS = [
   "Abnormal bark crack on branch",
   "Abnormal bark crack on trunk",
@@ -406,7 +406,13 @@ const OFFICIAL_DEFECTS = [
   "Hoarding fell on the tree",
   "Crown in conflict with electric cable",
   "Tree lost whole crown",
-  "Crossing trunk"
+  "Crossing trunk",
+  "Dead leader",
+  "Wound on trunk with decay",
+  "Co-dominant trunks with narrow angle",
+  "Crown in conflict with building",
+  "Crown covered by climber",
+  "Trunk crossing"
 ];
 const OFFICIAL_DEFECT_P = {
   "Abnormal bark crack on trunk": "S",
@@ -446,6 +452,7 @@ const OFFICIAL_DEFECT_P = {
   "Drooping branches": "F",
   "Exposed dead wood on branch": "S",
   "Exposed dead wood on trunk": "S",
+  "Exposed roots": "S",
   "Fungal fruiting bodies on root": "S",
   "Fungal fruiting bodies on trunk": "S",
   "Fungal fruiting bodies on trunk base": "S",
@@ -466,6 +473,7 @@ const OFFICIAL_DEFECT_P = {
   "Main trunk broken": "HSF",
   "Minor dieback": "HF",
   "Missing leader": "HSF",
+  "Multiple trunks": "F",
   "Narrowing trunk": "SF",
   "Overextended branch": "F",
   "Overgrown": "SF",
@@ -512,6 +520,12 @@ const OFFICIAL_DEFECT_P = {
   "Upper trunk is dead": "HSF",
   "One of the main trunk is dead": "SF",
   "Tree lost whole crown": "HSF",
+  "Dead leader": "HSF",
+  "Wound on trunk with decay": "S",
+  "Co-dominant trunks with narrow angle": "S",
+  "Crown in conflict with building": "F",
+  "Crown covered by climber": "H",
+  "Trunk crossing": "F",
 };
 const JUNK_NAME = /^(thumbs\.db|desktop\.ini|\.ds_store|ehthumbs\.db|icon\r)$/i;
 
@@ -1834,9 +1848,8 @@ function isOfficialPItem(s){
 }
 /** Unofficial captions that still count as P data. Do NOT add these to OFFICIAL_DEFECTS — they stay green / not-on-list. */
 const UNOFFICIAL_P_ALIASES = [
-  {name:"Dead leader", flags:"HSF"},
-  {name:"wound on trunk with decay", flags:"S"},
-  {name:"Co-dominant trunks with narrow angle", flags:"S"}
+  // Former aliases Dead leader / Wound on trunk with decay / Co-dominant trunks with narrow angle
+  // are now official names. Keep this list for any future not-on-list P aliases.
 ];
 const UNOFFICIAL_P_ALIAS_EXACT = (function(){
   const m=Object.create(null);
@@ -3182,7 +3195,7 @@ function renderMatrix(checkList, P, opt){
     }
     html+="</tr>";
   });
-  html+="</tbody></table></div><div class='hint'>整行橙色 = 呢棵樹沒有官方 P 項資料。橙色 —／樹號 = 欠標準四張，或欠缺陷相（最少要 1 張；空 Defect 1 會橙）；可以同沒有 P 的整行橙色一齊出現。橙色數字 = 標準四張同一角度多於一張。藍色 Defect 1／2… = 官方名單用字嘅缺陷相描述（相片檔名後綴；滑鼠移上去睇檔名；空 Defect 2+ 唔算欠）。綠色字／綠色格 = 唔喺官方缺陷名單嘅描述（錯字、別名都算）。"+ (defectMode?"「C 缺陷」欄同樣：官方用字保持原樣，名單外用綠色。":"") +" 細字 P = Health／Structure／Form 嘅 P（官方名單，或名單外但已設定嘅別名例如 Dead leader）。同一格用逗號／分號分開嘅描述會逐項對，名單外嘅部分用綠色，其中一項係 P 就會標 P。左右／上下捲動時，樹號欄同 Tag／Whole view 等欄名會鎖住。</div></div>";
+  html+="</tbody></table></div><div class='hint'>整行橙色 = 呢棵樹沒有官方 P 項資料。橙色 —／樹號 = 欠標準四張，或欠缺陷相（最少要 1 張；空 Defect 1 會橙）；可以同沒有 P 的整行橙色一齊出現。橙色數字 = 標準四張同一角度多於一張。藍色 Defect 1／2… = 官方名單用字嘅缺陷相描述（相片檔名後綴；滑鼠移上去睇檔名；空 Defect 2+ 唔算欠）。綠色字／綠色格 = 唔喺官方缺陷名單嘅描述（錯字、類似但唔係表內原文都算）。"+ (defectMode?"「C 缺陷」欄同樣：官方用字保持原樣，名單外用綠色。":"") +" 細字 P = Health／Structure／Form 嘅 P（官方名單項）。同一格用逗號／分號分開嘅描述會逐項對，名單外嘅部分用綠色，其中一項係 P 就會標 P。左右／上下捲動時，樹號欄同 Tag／Whole view 等欄名會鎖住。</div></div>";
   document.getElementById("p-matrix").innerHTML=html;
 }
 
@@ -3254,7 +3267,7 @@ function renderLists(S){
   const missingPLines=(S.missingP||[]).map(missingPDisplayLine);
   html+='<div class="grid" style="margin-top:12px">';
   html+=box("沒有 P 項資料","miss", missingPLines, "copyMissingP()");
-  html+='<div class="card"><h3 class="info">P 項說明</h3><p class="hint">官方缺陷若喺 Health／Structure／Form 任何一欄標 P，先算呢棵樹有 P 項資料。另外三個唔喺名單嘅別名亦算有 P：Dead leader（Health／Structure／Form）、wound on trunk with decay（Structure）、Co-dominant trunks with narrow angle（Structure）；佢哋會用綠色顯示，唔會加進官方名單。同一格用逗號／分號／頓號分開嘅描述會逐項對，其中一項係 P 就算有資料。錯字、類似表內但唔啱、同標準四張（Tag／Whole view／Trunk base／Crown）唔算（除非係上面嘅別名）。沒有 P 項嘅樹喺矩陣會整行橙色。矩陣入面唔喺官方名單嘅描述用綠色。每行列出樹號同佢現有嘅描述（無就 —）。</p></div>';
+  html+='<div class="card"><h3 class="info">P 項說明</h3><p class="hint">官方缺陷若喺 Health／Structure／Form 任何一欄標 P，先算呢棵樹有 P 項資料。同一格用逗號／分號／頓號分開嘅描述會逐項對，其中一項係官方 P 就算有資料。錯字、類似表內但唔啱、同標準四張（Tag／Whole view／Trunk base／Crown）唔算。沒有 P 項嘅樹喺矩陣會整行橙色。矩陣入面唔喺官方名單嘅描述用綠色。每行列出樹號同佢現有嘅描述（無就 —）。</p></div>';
   html+="</div>";
   const typoLines=(S.typos||[]).map(typoDisplayLine);
   html+='<div class="grid" style="margin-top:12px">';
