@@ -57,7 +57,13 @@ const {
   defectsExactEqual,
   defectMatch,
   flattenDefectParts,
-  buildDefectCompare
+  buildDefectCompare,
+  pairDefectParts,
+  collectOfficialNear,
+  hideFormatOnlyDefectExceptions,
+  isFormatOnlyOfficialNear,
+  mismatchDisplayExcel,
+  mismatchDisplaySuffixes
 } = context;
 
 let failed = 0;
@@ -558,11 +564,55 @@ assert("defectsExactEqual extra photo not equal", defectsExactEqual("Cavity on t
     false
   );
   const D=buildDefectCompare(A, P, excel, A.uniq, true);
+  const hidden=hideFormatOnlyDefectExceptions(D, collectAllTypos(A, P, excel, false), collectOfficialNear(P, excel));
   const matched=new Set((D.matched||[]).map(o=>o.id));
   const mismatch=new Set((D.mismatch||[]).map(o=>o.id));
+  const nearIds=new Set((hidden.officialNear||[]).map(r=>r.id));
+  const typoIds=new Set((hidden.typos||[]).map(r=>r.id));
   assert("2↔3 format-only Cavity_on_trunk(1) 對上", matched.has("TG-T1001") && !mismatch.has("TG-T1001"), JSON.stringify(D.matched)+" | "+JSON.stringify(D.mismatch));
   assert("2↔3 split/order 對上", matched.has("TG-T1002") && !mismatch.has("TG-T1002"), JSON.stringify(D.matched));
   assert("2↔3 wording difference 唔啱", mismatch.has("TG-T1003") && !matched.has("TG-T1003"), JSON.stringify(D.mismatch));
+  assert("2↔3 format-only not in official-near", !nearIds.has("TG-T1001") && !nearIds.has("TG-T1002"), JSON.stringify(hidden.officialNear));
+  assert("2↔3 format-only not in typo list", !typoIds.has("TG-T1001") && !typoIds.has("TG-T1002"), JSON.stringify(hidden.typos));
+  const rawNear=collectOfficialNear(P, excel);
+  assert("raw official-near still sees underscore form", rawNear.some(r=>r.id==="TG-T1001" && /Cavity_on_trunk/.test(r.actual||"") && isFormatOnlyOfficialNear(r)), JSON.stringify(rawNear));
+}
+{
+  const A=parseTrees("TG-T2001\nTG-T2002\nTG-T2003\nTG-T2004\n", false);
+  const P=parsePhotos(
+    "TG-T2001_Co-dominant branches.jpg\n"+
+    "TG-T2002_Leanings.jpg\n"+
+    "TG-T2003_tree base.jpg\n"+
+    "TG-T2004_Cavity_on_trunk.jpg\nTG-T2004_Leanings.jpg\n",
+    false, true
+  );
+  const excel=parseExcelLines(
+    "TG-T2001\tCo dominant branches\n"+
+    "TG-T2002\tLeaning\n"+
+    "TG-T2003\tTrunk base\n"+
+    "TG-T2004\tCavity on trunk, Leaning\n",
+    false
+  );
+  const D=buildDefectCompare(A, P, excel, A.uniq, true);
+  const hidden=hideFormatOnlyDefectExceptions(D, collectAllTypos(A, P, excel, false), collectOfficialNear(P, excel));
+  const matched=new Set((D.matched||[]).map(o=>o.id));
+  const mismatchBy=Object.fromEntries((D.mismatch||[]).map(o=>[o.id,o]));
+  const near=hidden.officialNear||[];
+  const typo=hidden.typos||[];
+  assert("hyphen/space Co-dominant 對上 not 唔啱", matched.has("TG-T2001") && !mismatchBy["TG-T2001"], JSON.stringify(D.matched));
+  assert("hyphen/space Co-dominant not in official-near/typo", !near.some(r=>r.id==="TG-T2001") && !typo.some(r=>r.id==="TG-T2001"), JSON.stringify({near, typo}));
+  assert("Leanings ≠ Leaning still 唔啱", !!mismatchBy["TG-T2002"] && !matched.has("TG-T2002"), JSON.stringify(D.mismatch));
+  assert("Leanings official-near still listed", near.some(r=>r.id==="TG-T2002" && /Leanings/i.test(r.actual||"") && /Leaning/i.test(r.suggestion||"")), JSON.stringify(near));
+  assert("tree base ≠ Trunk base still 唔啱", !!mismatchBy["TG-T2003"] && !matched.has("TG-T2003"), JSON.stringify(D.mismatch));
+  assert("tree base typo or official-near still listed", typo.some(r=>r.id==="TG-T2003") || near.some(r=>r.id==="TG-T2003"), JSON.stringify({typo, near}));
+  assert("mixed tree still 唔啱 for wording leftover", !!mismatchBy["TG-T2004"] && !matched.has("TG-T2004"));
+  const mixed=mismatchBy["TG-T2004"];
+  const excelShown=mismatchDisplayExcel(mixed);
+  const sufShown=mismatchDisplaySuffixes(mixed);
+  assert("mixed 唔啱 hides format-only Cavity pair", !/cavity/i.test(excelShown) && !sufShown.some(s=>/cavity/i.test(s)), excelShown+" | "+JSON.stringify(sufShown));
+  assert("mixed 唔啱 shows Leanings vs Leaning", /leaning/i.test(excelShown) && sufShown.some(s=>/leanings/i.test(s)), excelShown+" | "+JSON.stringify(sufShown));
+  assert("mixed official-near omits format-only Cavity", !near.some(r=>r.id==="TG-T2004" && /cavity/i.test(r.actual||"")), JSON.stringify(near.filter(r=>r.id==="TG-T2004")));
+  assert("mixed official-near keeps Leanings", near.some(r=>r.id==="TG-T2004" && /Leanings/i.test(r.actual||"")), JSON.stringify(near.filter(r=>r.id==="TG-T2004")));
 }
 
 

@@ -160,7 +160,7 @@ table.mtx tr.row-nop:hover td.id.id-miss{background:#f97316;color:#7c2d12;font-w
       <label>C Excel（樹號 + 缺陷）</label>
       <textarea id="listC" placeholder="TG-T0175&#9;Co-dominant branches&#10;TG-T0176&#9;Wilted crown&#10;T-2225&#9;Leaning"></textarea>
       <div class="drop" id="dropC">拖 Excel 匯出嘅 .txt／.csv 到此，或 <label style="display:inline;font-weight:700;cursor:pointer;color:#14532d"><input type="file" accept=".txt,.csv,text/plain" onchange="filesToBox(event,'listC',false)">選檔</label></div>
-      <div class="hint">每行「樹號 + 缺陷」（Tab／逗號／空格分隔），例如 <code>TG-T0175&#9;Co-dominant branches</code>。會用樹號對相片，再比 <code>_</code> 後文字；內容一樣就算對上，格式可以唔同（大細楷、空格／底線／連字號、合併／分拆、次序）；用字唔同就不算。唔使 Tag／Crown 等四張。A／B／C 都會檢查疑似錯字（樹號格式、角度名、缺陷字，例如 AT-O310、Crwon、inc;uded）。相片檔名第一個 <code>_</code> 後面若再提到樹號，而編號方法（補零位數、分隔符、數字位字母 O）同樹號唔同，會當疑似錯字標出；只係大小寫唔同、或格式一樣但棵樹唔喺名單，唔會因為呢項標。欠相片／有 C 無缺陷相可一鍵複製 TSV。類似官方表但唔係表內原文嘅缺陷字會列「類似表內但唔啱」（連建議官方字）。</div>
+      <div class="hint">每行「樹號 + 缺陷」（Tab／逗號／空格分隔），例如 <code>TG-T0175&#9;Co-dominant branches</code>。會用樹號對相片，再比 <code>_</code> 後文字；內容一樣就算對上，格式可以唔同（大細楷、空格／底線／連字號、合併／分拆、次序），呢啲唔會列喺唔啱／疑似錯字／類似表內但唔啱；用字唔同就仍然列出。唔使 Tag／Crown 等四張。A／B／C 都會檢查疑似錯字（樹號格式、角度名、缺陷字，例如 AT-O310、Crwon、inc;uded）。相片檔名第一個 <code>_</code> 後面若再提到樹號，而編號方法（補零位數、分隔符、數字位字母 O）同樹號唔同，會當疑似錯字標出；只係大小寫唔同、或格式一樣但棵樹唔喺名單，唔會因為呢項標。欠相片／有 C 無缺陷相可一鍵複製 TSV。類似官方表但唔係表內原文嘅缺陷字會列「類似表內但唔啱」（連建議官方字）。</div>
     </div>
   </div>
   <div id="ffInputs" class="grid" style="display:none">
@@ -1053,22 +1053,89 @@ function defectMatch(a,b){
   if(x.replace(/\s+/g,"")===y.replace(/\s+/g,"")) return true;
   return false;
 }
-/** Content-equal multiset: format may differ (case, _ / - / space, punctuation, (1)/(2), split vs combined, order). Wording must match; no leftovers. */
-function defectsExactEqual(excelText, suffixes){
+/** Pair C parts with B suffixes: format-insensitive content match, leftovers are wording differences. */
+function pairDefectParts(excelText, suffixes){
   const parts=flattenDefectParts(excelText);
   const sufs=flattenDefectParts(suffixes);
-  if(!parts.length || !sufs.length || parts.length!==sufs.length) return false;
   const used=new Set();
+  const matchedPairs=[];
+  const unmatchedExcel=[];
   for(const part of parts){
     let found=-1;
     for(let i=0;i<sufs.length;i++){
       if(used.has(i)) continue;
       if(defectMatch(part, sufs[i])){ found=i; break; }
     }
-    if(found<0) return false;
-    used.add(found);
+    if(found<0) unmatchedExcel.push(part);
+    else { used.add(found); matchedPairs.push({excel:part, photo:sufs[found]}); }
   }
-  return used.size===sufs.length;
+  const unmatchedSuffixes=[];
+  sufs.forEach((s,i)=>{ if(!used.has(i)) unmatchedSuffixes.push(s); });
+  const equal=!!parts.length && !!sufs.length && !unmatchedExcel.length && !unmatchedSuffixes.length && used.size===sufs.length;
+  return {matchedPairs, unmatchedExcel, unmatchedSuffixes, equal};
+}
+/** Content-equal multiset: format may differ (case, _ / - / space, punctuation, (1)/(2), split vs combined, order). Wording must match; no leftovers. */
+function defectsExactEqual(excelText, suffixes){
+  return pairDefectParts(excelText, suffixes).equal;
+}
+/** Official-near row is only a format variant of the suggested official wording (not a wording change). */
+function isFormatOnlyOfficialNear(r){
+  return !!(r && r.actual && r.suggestion && defectMatch(r.actual, r.suggestion));
+}
+function formatMatchedDefectTexts(D){
+  const texts=[];
+  const add=s=>{
+    flattenDefectParts(s).forEach(p=>{
+      const t=stripDefectDecorators(p);
+      if(t) texts.push(t);
+    });
+  };
+  (D&&D.matched||[]).forEach(o=>{
+    add(o.excel);
+    (o.suffixes||[]).forEach(add);
+  });
+  (D&&D.mismatch||[]).forEach(o=>{
+    (o.matchedPairs||[]).forEach(p=>{ add(p.excel); add(p.photo); });
+  });
+  return texts;
+}
+/** Typo / near hit is only format (no leftover typo after decorators) vs official or a 2↔3-matched part. */
+function typoIsFormatOnly(t, matchedTexts){
+  if(!t || t.isAngle || t.side==="A") return false;
+  const word=String(t.word||"").trim();
+  const sug=String(t.suggestion||"").trim();
+  if(word && sug && defectMatch(word, sug)){
+    if(findTyposInText(stripDefectDecorators(word)).length===0 && findTyposInText(sug).length===0) return true;
+  }
+  const candidates=[word, String(t.text||"").trim()].filter(Boolean);
+  const pool=matchedTexts||[];
+  for(const c of candidates){
+    const units=flattenDefectParts(c);
+    const check=units.length?units:[stripDefectDecorators(c)];
+    for(const u of check){
+      if(!u) continue;
+      if(!pool.some(m=>defectMatch(u, m))) continue;
+      if(findTyposInText(stripDefectDecorators(u)).length) continue;
+      if(!word || defectMatch(word, u) || findTyposInText(stripDefectDecorators(word)).length===0) return true;
+    }
+  }
+  return false;
+}
+/** 2↔3: drop format-only same-content items from typo / official-near exception lists. */
+function hideFormatOnlyDefectExceptions(D, typos, officialNear){
+  const near=(officialNear||[]).filter(r=>!isFormatOnlyOfficialNear(r));
+  const matchedTexts=formatMatchedDefectTexts(D);
+  const typ=(typos||[]).filter(t=>!typoIsFormatOnly(t, matchedTexts));
+  if(D){ D.officialNear=near; D.typos=typ; }
+  return {officialNear:near, typos:typ};
+}
+function mismatchDisplayExcel(o){
+  if(o && o.excelUnmatched && o.excelUnmatched.length) return o.excelUnmatched.join(", ");
+  return (o && o.excel) || "";
+}
+function mismatchDisplaySuffixes(o){
+  if(o && o.suffixesUnmatched && o.suffixesUnmatched.length) return o.suffixesUnmatched.slice();
+  return (o && (o.suffixes||(o.photos||[]).map(p=>p.suf||p))) || [];
 }
 function isStdAngleSuffix(suf){
   const u=normDefect(suf).toUpperCase();
@@ -2287,8 +2354,8 @@ function buildMismatchTSV(){
   const viewSet=viewSetForExport();
   const rows=[["樹號","C 缺陷","B_後"]];
   filterArrayByView((last.defect&&last.defect.mismatch)||[], viewSet).forEach(o=>{
-    const ph=(o.suffixes||(o.photos||[]).map(p=>p.suf||p)).filter(Boolean).join(" | ");
-    rows.push([o.id||"", o.excel||"", ph]);
+    const ph=mismatchDisplaySuffixes(o).filter(Boolean).join(" | ");
+    rows.push([o.id||"", mismatchDisplayExcel(o), ph]);
   });
   return rows;
 }
@@ -2674,10 +2741,11 @@ function buildDefectCompare(A, P, excel, checkList, skipStd){
       return;
     }
     const suffixes=defectPhotos.map(p=>p.suf);
-    if(defectsExactEqual(excelText, suffixes)){
-      matched.push({id, excel:excelText, photos:defectPhotos, suffixes, other:[]});
+    const paired=pairDefectParts(excelText, suffixes);
+    if(paired.equal){
+      matched.push({id, excel:excelText, photos:defectPhotos, suffixes, matchedPairs:paired.matchedPairs, other:[]});
     }else{
-      mismatch.push({id, excel:excelText, photos:defectPhotos, suffixes});
+      mismatch.push({id, excel:excelText, photos:defectPhotos, suffixes, matchedPairs:paired.matchedPairs, excelUnmatched:paired.unmatchedExcel, suffixesUnmatched:paired.unmatchedSuffixes});
     }
   });
 
@@ -2707,14 +2775,18 @@ function renderDefect(D){
     const ph=(o.suffixes||(o.photos||[]).map(p=>p.suf||p)).filter(Boolean).join(" | ")||"—";
     return `${o.id}  |  C: ${o.excel||"—"}  |  B_後: ${ph}`;
   };
+  const mismatchLine=o=>{
+    const ph=mismatchDisplaySuffixes(o).filter(Boolean).join(" | ")||"—";
+    return `${o.id}  |  C: ${mismatchDisplayExcel(o)||"—"}  |  B_後: ${ph}`;
+  };
   let html=`<div class="card"><h3 class="info">2↔3 結果（B 相片 ↔ C Excel）</h3>
-    <p class="hint">C 每行「樹號 + 缺陷」用樹號對 B；再比相片 <code>_</code> 後文字：內容一樣就算對上，格式可以唔同（大細楷、空格／底線／連字號、標點、外層括號、檔名 <code>(1)</code>／<code>(2)</code>、逗號或分號合併／分開、次序唔同）。用字唔同就不算（例如 Leanings ≠ Leaning、Crown in conflict with building ≠ Crown conflict with building、tree base ≠ Trunk base）。C 多個缺陷可用逗號寫喺同一格，或同一樹號多行。若 C 無樹號，退回同 A 次序對。勾選時略過 Tag／Whole view／Trunk base／Crown。A／B／C 都會檢查疑似錯字。檔名只寫 Trunk（唔係 Trunk base）會提示。同一角度大細楷唔一樣（例如 Trunk base／Trunk Base）會列喺「大細楷唔一致」。類似官方 description 但唔係表內原文會列「類似表內但唔啱」。冇任何官方 P 項（Health／Structure／Form）嘅樹會列「沒有 P 項資料」（相片描述或 C 備註其中一邊有 P 就算有資料）。</p>
+    <p class="hint">C 每行「樹號 + 缺陷」用樹號對 B；再比相片 <code>_</code> 後文字：內容一樣就算對上，格式可以唔同（大細楷、空格／底線／連字號、標點、外層括號、檔名 <code>(1)</code>／<code>(2)</code>、逗號或分號合併／分開、次序唔同）。內容一樣、只係格式唔同嘅唔會列喺唔啱／疑似錯字／類似表內但唔啱（仍計入對上）。用字唔同就仍然列出（例如 Leanings ≠ Leaning、Crown in conflict with building ≠ Crown conflict with building、tree base ≠ Trunk base）。C 多個缺陷可用逗號寫喺同一格，或同一樹號多行。若 C 無樹號，退回同 A 次序對。勾選時略過 Tag／Whole view／Trunk base／Crown。A／B／C 都會檢查疑似錯字。檔名只寫 Trunk（唔係 Trunk base）會提示。同一角度大細楷唔一樣（例如 Trunk base／Trunk Base）會列喺「大細楷唔一致」。類似官方 description 但唔係表內原文會列「類似表內但唔啱」。冇任何官方 P 項（Health／Structure／Form）嘅樹會列「沒有 P 項資料」（相片描述或 C 備註其中一邊有 P 就算有資料）。</p>
     <p class="hint">C 樹號 ${D.treeCount}　／　C 行 ${D.excelCount}　／　${D.pairedById?'按樹號對':'按次序對'}${(!D.pairedById && D.treeCount!==D.excelCount)?' <b class="miss">行數唔同</b>':''}</p>
   </div><div class="grid">`;
   const missingPLines=(D.missingP||[]).map(missingPDisplayLine);
   html+=box("沒有 P 項資料","miss", missingPLines, "copyMissingP()");
   html+=box("對上（內容一樣就算，格式可以唔同）","ok", D.matched.map(line));
-  html+=box("唔啱（C 有字但同 B 唔同）","miss", D.mismatch.map(line), "copyMismatch()");
+  html+=box("唔啱（C 有字但同 B 唔同）","miss", D.mismatch.map(mismatchLine), "copyMismatch()");
   html+=box("疑似錯字","warn", (D.typos||[]).map(typoDisplayLine), "copyTypos()");
   html+=box("類似表內但唔啱","warn", (D.officialNear||[]).map(officialNearDisplayLine), "copyOfficialNear()");
   html+=box("提示：Trunk ≠ Trunk base","warn", D.bareTrunk||[], "copyBareTrunk()");
@@ -2736,9 +2808,18 @@ function defectRows(){
     if(!photos.length){ rows.push([status,o.id||"",o.excel||"","",""]); return; }
     photos.forEach(p=>rows.push([status,o.id||"",o.excel||"",p.suf||"",p.fn||""]));
   };
+  const pushMismatch=o=>{
+    const excel=mismatchDisplayExcel(o);
+    const leftovers=mismatchDisplaySuffixes(o).filter(Boolean);
+    if(!leftovers.length){ rows.push(["唔啱",o.id||"",excel,"",""]); return; }
+    leftovers.forEach(suf=>{
+      const photo=(o.photos||[]).find(p=>flattenDefectParts(p.suf).some(part=>defectMatch(part, suf)));
+      rows.push(["唔啱",o.id||"",excel,suf,photo?photo.fn||"":""]);
+    });
+  };
   const viewSet=viewSetForExport();
   filterArrayByView(last.defect.matched, viewSet).forEach(o=>push("對上",o));
-  filterArrayByView(last.defect.mismatch, viewSet).forEach(o=>push("唔啱",o));
+  filterArrayByView(last.defect.mismatch, viewSet).forEach(o=>pushMismatch(o));
   filterArrayByView(last.defect.blankExcel||[], viewSet).forEach(o=>push("C空白",o));
   filterArrayByView(last.defect.noPhoto, viewSet).forEach(o=>push("無缺陷相",o));
   filterArrayByView(last.defect.noExcel, viewSet).forEach(o=>push("無C",o));
@@ -3051,8 +3132,9 @@ function run(){
       mtxList = checkList.slice();
     }
     P.trees.forEach(id=>{ if(!mtxList.includes(id)) mtxList.push(id); });
-    const typos=collectAllTypos(A, P, excel, slash);
-    const officialNear=collectOfficialNear(P, excel);
+    const hidden=hideFormatOnlyDefectExceptions(defect, collectAllTypos(A, P, excel, slash), collectOfficialNear(P, excel));
+    const typos=hidden.typos;
+    const officialNear=hidden.officialNear;
     defect.typos=typos;
     defect.officialNear=officialNear;
     defect.bareTrunk=P.bareTrunk||[];
