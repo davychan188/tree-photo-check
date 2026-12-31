@@ -117,6 +117,18 @@ table.mtx tr.row-nop:hover td.id.id-miss{background:#f97316;color:#7c2d12;font-w
 .btn-lite{background:#e2e8f0;color:#334155;font-weight:700;padding:8px 12px;border-radius:10px;cursor:pointer;font-size:13px;border:0}
 .btn-lite input{display:none}
 .path-note{font-size:12px;color:#64748b;margin-top:8px;line-height:1.45}
+table.mtx.std-table{width:100%;table-layout:fixed;font-size:14px}
+table.mtx.std-table th,table.mtx.std-table td{white-space:normal;overflow-wrap:anywhere;padding:8px 4px}
+table.mtx.std-table th{padding:2px;cursor:pointer}
+table.mtx.std-table th:first-child,table.mtx.std-table td.id{min-width:0;padding:6px}
+table.mtx.std-table th button{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;width:100%;min-height:44px;padding:4px 2px;cursor:pointer;touch-action:manipulation}
+.kpis.std-kpis{grid-template-columns:repeat(3,1fr)}
+@media(min-width:901px){.kpis.std-kpis{grid-template-columns:repeat(9,1fr)}}
+.std-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0}
+.std-controls label{margin:0}
+.std-controls select{min-height:44px;max-width:100%;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+@media(max-width:650px){table.mtx.std-table{min-width:650px}}
+@media(max-width:600px){table.mtx.std-table{font-size:11px}table.mtx.std-table th,table.mtx.std-table td{padding:5px 2px}}
 </style>
 </head>
 <body>
@@ -127,6 +139,7 @@ table.mtx tr.row-nop:hover td.id.id-miss{background:#f97316;color:#7c2d12;font-w
 <div class="wrap">
   <div class="opts">
     <label><input type="radio" name="mode" id="mode12" checked/> 檢查 1↔2（樹號 ↔ 相片矩陣）</label>
+    <label><input type="radio" name="mode" id="modeStd"/> 標準四張 + Defect 1／2 齊唔齊</label>
     <label><input type="radio" name="mode" id="mode23"/> 檢查 2↔3（相片 ↔ Excel 缺陷）</label>
     <label><input type="radio" name="mode" id="modeFF"/> 兩個資料夾檔名對比</label>
     <label><input type="radio" name="mode" id="modeF3"/> 3張 F1-01/02/03</label>
@@ -143,6 +156,7 @@ table.mtx tr.row-nop:hover td.id.id-miss{background:#f97316;color:#7c2d12;font-w
       <textarea id="listA" placeholder="T28&#10;T30&#10;TY-A0001"></textarea>
       <div class="drop" id="dropA">拖樹號 .txt／檔案到此，或 <label style="display:inline;font-weight:700;cursor:pointer;color:#14532d"><input type="file" multiple onchange="filesToBox(event,'listA',false)">選檔</label></div>
       <div class="hint">一行一個編號</div>
+      <div class="hint" id="stdAHint" style="display:none">A 留空會自動用 B 相片檔名內的樹號</div>
     </div>
     <div class="card">
       <label>B 相片檔名</label>
@@ -153,8 +167,9 @@ table.mtx tr.row-nop:hover td.id.id-miss{background:#f97316;color:#7c2d12;font-w
         <button type="button" class="btn-lite" onclick="dlListNamesBat()">下載：用路徑匯出檔名.bat</button>
         <input id="folderPick" type="file" multiple webkitdirectory directory style="display:none" onchange="filesToBox(event,'listB',true)">
       </div>
-      <div class="path-note">只讀檔名，唔會上載。可貼 Explorer「複製為路徑」。2↔3：C 貼「樹號 + 缺陷」，B 用 TG-T0175_Co-dominant branches 呢類對比（略過 Tag／Crown 等）。</div>
-      <div class="hint">支援檔名或完整路徑（含引號）；缺陷相例如 TG-T0201_Wilted.jpg；亦可拖資料夾。1↔2 矩陣：每棵樹最少要有 1 張缺陷相，冇就 Defect 1／樹號標橙。檔名係 <code>Trunk</code>（唔係 <code>Trunk base</code>）會提示，唔會當標準 Trunk base。同一角度大細楷唔一樣（例如 <code>Trunk base</code>／<code>Trunk Base</code>）會列「大細楷唔一致」。缺陷／角度字會同內建官方 description 表對，類似但唔完全一樣會列「類似表內但唔啱」。</div>
+      <div class="path-note" id="stdBHint" style="display:none">只讀檔名，唔會上載。檢查 Tag、Whole view、Trunk base、Crown，以及第一、第二張缺陷相（Defect 1／Defect 2）齊唔齊。角度大細楷及檔案副檔名大細楷唔影響判斷。Trunk（唔係 Trunk base）唔算 Trunk base。</div>
+      <div class="path-note" id="defaultBPathNote">只讀檔名，唔會上載。可貼 Explorer「複製為路徑」。2↔3：C 貼「樹號 + 缺陷」，B 用 TG-T0175_Co-dominant branches 呢類對比（略過 Tag／Crown 等）。</div>
+      <div class="hint" id="defaultBHint">支援檔名或完整路徑（含引號）；缺陷相例如 TG-T0201_Wilted.jpg；亦可拖資料夾。1↔2 矩陣：每棵樹最少要有 1 張缺陷相，冇就 Defect 1／樹號標橙。檔名係 <code>Trunk</code>（唔係 <code>Trunk base</code>）會提示，唔會當標準 Trunk base。同一角度大細楷唔一樣（例如 <code>Trunk base</code>／<code>Trunk Base</code>）會列「大細楷唔一致」。缺陷／角度字會同內建官方 description 表對，類似但唔完全一樣會列「類似表內但唔啱」。</div>
     </div>
     <div class="card" id="cardC">
       <label>C Excel（樹號 + 缺陷）</label>
@@ -198,12 +213,13 @@ table.mtx tr.row-nop:hover td.id.id-miss{background:#f97316;color:#7c2d12;font-w
     <span class="hint" id="viewFilterStatus">預設顯示全部。兩邊都勾就顯示兩者（聯集）。</span>
   </div>
   <div id="warnNoUnderscore" style="display:none;margin:12px 0"></div>
-  <div class="tabs">
+  <div class="tabs" id="resultTabs">
     <button class="tab on" data-p="matrix" onclick="tab(this)">矩陣</button>
     <button class="tab" data-p="defect" onclick="tab(this)">2↔3 結果</button>
     <button class="tab" data-p="folders" onclick="tab(this)">資料夾對比</button>
     <button class="tab" data-p="lists" onclick="tab(this)">清單</button>
   </div>
+  <div id="p-standard" class="panel"></div>
   <div id="p-matrix" class="panel on"></div>
   <div id="p-lists" class="panel"></div>
   <div id="p-defect" class="panel"></div>
@@ -927,17 +943,22 @@ function isDefectMode(){ return !!(document.getElementById("mode23")||{}).checke
 function isMatrixMode(){ return !!(document.getElementById("mode12")||{}).checked; }
 function isFolderMode(){ return !!(document.getElementById("modeFF")||{}).checked; }
 function isF3Mode(){ return !!(document.getElementById("modeF3")||{}).checked; }
+function isStandardMode(){ return !!(document.getElementById("modeStd")||{}).checked; }
 function syncModeUI(){
   const ff=isFolderMode();
   const abc=document.getElementById("abcInputs");
   const ffi=document.getElementById("ffInputs");
   if(abc) abc.style.display=ff?"none":"";
   if(ffi) ffi.style.display=ff?"":"none";
+  const std=isStandardMode();
+  const twoInputs=isF3Mode() || std;
+  ["stdAHint","stdBHint"].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display=std?"":"none"; });
+  ["defaultBPathNote","defaultBHint"].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display=std?"none":""; });
   const cCard=document.getElementById("cardC");
-  if(cCard) cCard.style.display=isF3Mode()?"none":"";
+  if(cCard) cCard.style.display=twoInputs?"none":"";
   const grid=document.getElementById("abcInputs");
   if(grid && !ff){
-    if(isF3Mode()) grid.classList.remove("grid3");
+    if(twoInputs) grid.classList.remove("grid3");
     else grid.classList.add("grid3");
   }
 }
@@ -2483,6 +2504,185 @@ function filterArrayByView(arr, viewSet, idOf){
     return viewSet.has(id);
   });
 }
+/** Independent completeness check: four standard angles and the first two defect photos. P items are ignored. */
+const STANDARD_DEFECTS = ["Defect 1", "Defect 2"];
+const STANDARD_CHECK_COLS = [...NEED, ...STANDARD_DEFECTS];
+function buildStandardCheck(A, P, onlyFromA){
+  const aIds=uniqueInOrder((A&&A.rows)||[]);
+  const bIds=uniqueInOrder((P&&P.trees)||[]);
+  const fromPhotos=aIds.length===0;
+  let ids;
+  if(fromPhotos) ids=bIds.slice();
+  else if(onlyFromA) ids=aIds.slice();
+  else ids=uniqueInOrder([...aIds,...bIds]);
+  ids.sort(sortId);
+  const aSet=new Set(aIds);
+  const missingByAngle={};
+  STANDARD_CHECK_COLS.forEach(n=>missingByAngle[n]=0);
+  const rows=ids.map(id=>{
+    const rec=P&&P.byTree&&Object.prototype.hasOwnProperty.call(P.byTree,id)?P.byTree[id]:null;
+    const present={}, counts={}, files={}, defects={};
+    NEED.forEach(n=>{
+      const f=rec&&rec.byNeed&&rec.byNeed[n]?rec.byNeed[n]:[];
+      const count=f.length || (rec&&rec.types&&rec.types.has(n)?1:0);
+      present[n]=count>0;
+      counts[n]=count;
+      files[n]=f.slice();
+      if(!present[n]) missingByAngle[n]++;
+    });
+    STANDARD_DEFECTS.forEach((n,i)=>{
+      const d=rec&&rec.defects?rec.defects[i]:null;
+      present[n]=!!d;
+      counts[n]=d?1:0;
+      files[n]=d?[d.line]:[];
+      defects[n]=d?defectPhotoLabel(d,id):"";
+      if(!d) missingByAngle[n]++;
+    });
+    const missing=STANDARD_CHECK_COLS.filter(n=>!present[n]);
+    return {id, present, counts, files, defects, missing, complete:missing.length===0,
+      status:missing.length?"欠 "+missing.join("、"):"齊"};
+  });
+  const complete=rows.filter(r=>r.complete).length;
+  return {rows, total:rows.length, complete, incomplete:rows.length-complete, missingByAngle,
+    fromPhotos, extraTrees:fromPhotos?[]:bIds.filter(id=>!aSet.has(id))};
+}
+
+function standardSortKeyValid(key){ return key==="id" || key==="status" || STANDARD_CHECK_COLS.includes(key); }
+
+function sortStandardRows(rows, sort){
+  const key=sort&&standardSortKeyValid(sort.key)?sort.key:"id";
+  const reverse=!!(sort&&sort.reverse);
+  return (rows||[]).slice().sort((a,b)=>{
+    let c=0;
+    if(key==="id") c=sortId(a.id,b.id);
+    else if(key==="status") c=Number(a.complete)-Number(b.complete);
+    else c=Number(a.present[key])-Number(b.present[key]);
+    if(reverse) c=-c;
+    return c || sortId(a.id,b.id);
+  });
+}
+
+function toggleStandardSort(sort,key){
+  if(!standardSortKeyValid(key)) return sort||{key:"id",reverse:false};
+  if(sort&&sort.key===key) return {key,reverse:!sort.reverse};
+  return {key,reverse:false};
+}
+
+function standardExportRows(S, sort){
+  const out=[["樹號",...STANDARD_CHECK_COLS,"狀態"]];
+  sortStandardRows(S.rows,sort).forEach(r=>{
+    out.push([r.id,...STANDARD_CHECK_COLS.map(n=>r.present[n]?(STANDARD_DEFECTS.includes(n)?(r.defects[n]||"✓"):"✓"):"—"),r.status]);
+  });
+  return out;
+}
+
+function setStandardSort(value){
+  if(!last||last.mode!=="standard") return;
+  const parts=String(value||"").split("|");
+  if(!standardSortKeyValid(parts[0])) return;
+  last.sort={key:parts[0],reverse:parts[1]==="1"};
+  renderStandard();
+}
+function clickStandardSort(key){
+  if(!last||last.mode!=="standard") return;
+  last.sort=toggleStandardSort(last.sort,key);
+  renderStandard();
+  const panel=document.getElementById("p-standard");
+  if(panel&&panel.querySelectorAll){
+    panel.querySelectorAll("[data-std-sort]").forEach(b=>{
+      if(b.dataset.stdSort===key) b.focus({preventScroll:true});
+    });
+  }
+}
+
+function renderStandard(){
+  if(!last||last.mode!=="standard") return;
+  const S=last.standard, sort=last.sort||{key:"id",reverse:false};
+  const options=[["id",false,"樹號（小 → 大）"],["id",true,"樹號（大 → 小）"],
+    ["status",false,"狀態（不齊先）"],["status",true,"狀態（齊先）"]];
+  STANDARD_CHECK_COLS.forEach(n=>{
+    options.push([n,false,n+"（欠相先）"]);
+    options.push([n,true,n+"（有相先）"]);
+  });
+  let html='<div class="card"><h3 class="info">標準四張 + Defect 1／2 齊唔齊</h3>';
+  html+='<div class="hint">檢查 Tag、Whole view、Trunk base、Crown、Defect 1、Defect 2 齊唔齊；P 項唔影響呢個結果。'
+    +(S.fromPhotos?"範圍：B 相片檔名內的樹。":(last.onlyFromA?"範圍：只睇 A 內的樹。":"範圍：A 內的樹及 B 相片內的樹。"))+'</div>';
+  if(last.onlyFromA && S.extraTrees.length) html+='<div class="hint">B 另有 '+S.extraTrees.length+' 棵樹唔喺 A，未計入。取消「1↔2 時只睇 A 內的樹」再檢查，可一併加入。</div>';
+  html+='<div class="std-controls"><label for="stdSort">排序</label><select id="stdSort" onchange="setStandardSort(this.value)">';
+  options.forEach(([k,r,label])=>{
+    const selected=sort.key===k && !!sort.reverse===r;
+    html+=`<option value="${esc(k)}|${r?1:0}"${selected?" selected":""}>${esc(label)}</option>`;
+  });
+  html+='</select><span class="hint">點欄名亦可排序，再點一次倒轉。</span><button class="btn btn2" type="button" onclick="exportExcel()">匯出 Excel</button></div>';
+  if(!S.rows.length){
+    html+='<div class="hint">未有樹號，請輸入 A 樹編號或 B 相片檔名。</div>';
+  }else{
+    html+='<div class="mtxwrap"><table class="mtx std-table"><colgroup><col style="width:14%"><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:9%"><col style="width:15%"><col style="width:15%"><col style="width:18%"></colgroup><thead><tr>';
+    [["id","樹號"],...STANDARD_CHECK_COLS.map(n=>[n,n]),["status","狀態"]].forEach(([k,label])=>{
+      const active=sort.key===k;
+      const aria=active?(sort.reverse?"descending":"ascending"):"none";
+      const arrow=active?(sort.reverse?"▼":"▲"):"↕";
+      html+=`<th scope="col" aria-sort="${aria}"><button type="button" data-std-sort="${esc(k)}" onclick="clickStandardSort(this.dataset.stdSort)">${esc(label)} <span aria-hidden="true">${arrow}</span></button></th>`;
+    });
+    html+='</tr></thead><tbody>';
+    sortStandardRows(S.rows,sort).forEach(r=>{
+      html+=`<tr><td class="id${r.complete?"":" id-miss"}">${esc(r.id)}</td>`;
+      STANDARD_CHECK_COLS.forEach(n=>{
+        const has=r.present[n];
+        let value=has?("✓"+(r.counts[n]>1?" ×"+r.counts[n]:"")):"—";
+        if(has&&STANDARD_DEFECTS.includes(n)&&r.defects[n]) value+=" "+esc(r.defects[n]);
+        html+=`<td class="${has?"cell-ok":"cell-no"}" title="${esc(has?r.files[n].join("\n"):"欠 "+n)}">${value}</td>`;
+      });
+      html+=`<td class="${r.complete?"cell-ok":"cell-no"}">${esc(r.status)}</td></tr>`;
+    });
+    html+='</tbody></table></div>';
+  }
+  html+='<div class="hint">✓ 綠色 = 有　— 橙色 = 欠。六項全部有先算齊。Defect 1／Defect 2 係該樹頭兩張非標準角度相片，次序同原本矩陣一樣；第三張或之後嘅缺陷相唔影響呢度。</div>';
+  const checked=new Set(S.rows.map(r=>r.id));
+  const bare=(last.P.items||[]).filter(it=>it.type==="Trunk"&&checked.has(it.id)).map(it=>it.line);
+  if(bare.length) html+=`<details style="margin-top:10px"><summary class="hint">提示：${bare.length} 張 Trunk 唔算 Trunk base</summary><div class="col">${esc(bare.join("\n"))}</div></details>`;
+  if(last.showUnknown){
+    const unknown=(last.P.unknown||[]).concat((last.P.junk||[]));
+    if(unknown.length) html+=`<details style="margin-top:10px"><summary class="hint">過濾掉／抽唔到樹號的檔（${unknown.length}）</summary><div class="col">${esc(unknown.join("\n"))}</div></details>`;
+  }
+  html+='</div>';
+  document.getElementById("p-standard").innerHTML=html;
+}
+
+function leaveStandardView(){
+  const panel=document.getElementById("p-standard");
+  const tabs=document.getElementById("resultTabs");
+  const wasStandard=!!((last&&last.mode==="standard") || (tabs&&tabs.style.display==="none"));
+  if(!wasStandard) return;
+  const kpis=document.getElementById("kpis"); if(kpis) kpis.classList.remove("std-kpis");
+  if(tabs) tabs.style.display="";
+  if(panel){ panel.innerHTML=""; panel.classList.remove("on"); }
+  const m=document.querySelector('.tab[data-p="matrix"]');
+  if(m) tab(m);
+}
+
+function runStandard(slash, onlyFromA, filterJunk, showUnknown){
+  const A=parseTrees(document.getElementById("listA").value,slash);
+  const P=parsePhotos(document.getElementById("listB").value,slash,filterJunk);
+  const S=buildStandardCheck(A,P,onlyFromA);
+  const sort=last&&last.mode==="standard"&&last.sort?last.sort:{key:"id",reverse:false};
+  last={mode:"standard",A,P,excel:[],standard:S,sort,onlyFromA,checkList:S.rows.map(r=>r.id),
+    complete:[],incomplete:[],onlyA:[],onlyP:[],typos:[],officialNear:[],missingP:[],defect:null,showUnknown};
+  showViewFilters(false);
+  ["p-matrix","p-lists","p-defect","p-folders","p-rename","p-fmt","p-diff"].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.innerHTML="";
+  });
+  const w=document.getElementById("warnNoUnderscore"); if(w){w.style.display="none";w.innerHTML="";}
+  const kpis=[[S.total,"樹數"],[S.complete,"六項齊"],[S.incomplete,"不齊"],
+    ...STANDARD_CHECK_COLS.map(n=>[S.missingByAngle[n],"欠 "+n])];
+  document.getElementById("kpis").innerHTML=kpis.map(([n,label])=>`<div class="kpi"><b>${n}</b><span>${esc(label)}</span></div>`).join("");
+  document.getElementById("resultTabs").style.display="none";
+  document.querySelectorAll(".panel").forEach(p=>p.classList.remove("on"));
+  document.getElementById("p-standard").classList.add("on");
+  document.getElementById("kpis").classList.add("std-kpis");
+  renderStandard();
+}
+
 function rerenderFromLast(){
   if(!last||!last.P) return;
   const P=last.P;
@@ -3048,6 +3248,12 @@ function run(){
   const showUnknown=document.getElementById("showUnknown").checked;
   const showFmt=document.getElementById("showFmt").checked;
   const skipStd=document.getElementById("skipStdAngles").checked;
+
+  if(isStandardMode()){
+    runStandard(slash, onlyFromA, filterJunk, showUnknown);
+    return;
+  }
+  leaveStandardView();
 
   if(isFolderMode()){
     const F1=parseFilenameList((document.getElementById("listF1")||{}).value||"", filterJunk);
@@ -3684,13 +3890,17 @@ function linesToSheet(header, lines){
 }
 function exportExcel(){
   if(!last) run();
+  else if((last.mode==="standard") !== isStandardMode()) run();
   if(!last){ alert("未有結果，請先撳檢查。"); return; }
   const sheets=[];
   const mode=last.mode||"";
   const stamp=excelDateStamp();
   let fname="tree-photo-check-"+stamp+".xlsx";
 
-  if(mode==="folders"){
+  if(mode==="standard"){
+    fname="tree-standard-four-"+stamp+".xlsx";
+    sheets.push({name:"標準四張及缺陷相", rows:standardExportRows(last.standard,last.sort)});
+  } else if(mode==="folders"){
     fname="tree-folders-"+stamp+".xlsx";
     const F=last.folders||{};
     sheets.push({name:"兩邊都有", rows:linesToSheet(["檔名"], F.both||[])});
@@ -3826,6 +4036,7 @@ function clearAll(){
   document.getElementById("kpis").innerHTML="";
   showViewFilters(false);
   const w=document.getElementById("warnNoUnderscore"); if(w){ w.style.display="none"; w.innerHTML=""; }
+  leaveStandardView();
   ["p-matrix","p-lists","p-defect","p-folders","p-rename","p-fmt","p-diff"].forEach(id=>{ const el=document.getElementById(id); if(el) el.innerHTML=""; });
   last=null;
 }

@@ -616,6 +616,137 @@ assert("defectsExactEqual extra photo not equal", defectsExactEqual("Cavity on t
 }
 
 
+// Independent standard-four check
+{
+  const std=vm.runInContext("({buildStandardCheck,sortStandardRows,toggleStandardSort,standardExportRows,runStandard,renderStandard})",context);
+  const all=id=>["Tag","Whole view","Trunk base","Crown"].map(n=>`${id}_${n}.jpg`).join("\n");
+  const photos=[
+    "T2_tag.JPG\nT2_WHOLE VIEW.jpg\nT2_trunk BASE.JpG\nT2_Crown.HEIC",
+    "T3_Tag.jpg\nT3_Whole view.jpg\nT3_Trunk base.jpg\nT3_Cavity on trunk.jpg",
+    "T10_Tag.jpg\nT10_Whole view.jpg\nT10_Trunk.jpg\nT10_Crown.jpg",
+    "T4_Dead branch.jpg",
+    ...["T2","T3","T10"].flatMap(id=>[id+"_Dead twigs.jpg",id+"_Leaning.jpg"]),
+    all("T20"),
+    "T20_Dead twigs.jpg","T20_Leaning.jpg"
+  ].join("\n");
+  const A=parseTrees("T20\nT10\nT11\nT4\nT3\nT2\nT2\n",false);
+  const P=parsePhotos(photos,false,true);
+  const S=std.buildStandardCheck(A,P,true);
+  const by=Object.fromEntries(S.rows.map(r=>[r.id,r]));
+  const ids=rows=>rows.map(r=>r.id).join(",");
+  assert("standard: numeric tree order and unique trees",ids(S.rows)==="T2,T3,T4,T10,T11,T20",ids(S.rows));
+  assert("standard: four angles and two defect photos is complete",by.T2.complete && by.T2.status==="齊",JSON.stringify(by.T2));
+  assert("existing 1↔2 still requires defect photo",treeIsIncompletePhotos("T2",parsePhotos(all("T2"),false,true))===true);
+  assert("standard: only Crown missing is incomplete",!by.T3.complete && by.T3.status==="欠 Crown",JSON.stringify(by.T3));
+  assert("standard: bare Trunk is not Trunk base",!by.T10.present["Trunk base"] && by.T10.status==="欠 Trunk base",JSON.stringify(by.T10));
+  assert("standard: no photos misses all six items",by.T11.missing.join(",")==="Tag,Whole view,Trunk base,Crown,Defect 1,Defect 2");
+  assert("standard: totals and per-angle counts",S.total===6 && S.complete===2 && S.incomplete===4 &&
+    S.missingByAngle.Tag===2 && S.missingByAngle["Whole view"]===2 && S.missingByAngle["Trunk base"]===3 && S.missingByAngle.Crown===3,
+    JSON.stringify(S.missingByAngle));
+  const emptyA=parseTrees("  \n",false);
+  const P2=parsePhotos(photos+"\nT30_Dead branch.jpg",false,true);
+  const fallback=std.buildStandardCheck(emptyA,P2,true);
+  assert("standard: empty A uses photo trees, including defect-only trees",ids(fallback.rows)==="T2,T3,T4,T10,T20,T30",ids(fallback.rows));
+  const limited=parseTrees("T2",false);
+  assert("standard: A limits scope like 1↔2",ids(std.buildStandardCheck(limited,P,true).rows)==="T2");
+  assert("standard: unchecked A-only includes photo trees",std.buildStandardCheck(limited,P,false).total===5);
+
+  assert("standard sort default id",ids(std.sortStandardRows(S.rows))=== "T2,T3,T4,T10,T11,T20");
+  assert("standard sort id descending",ids(std.sortStandardRows(S.rows,{key:"id",reverse:true}))==="T20,T11,T10,T4,T3,T2");
+  assert("standard sort incomplete first",ids(std.sortStandardRows(S.rows,{key:"status",reverse:false}))==="T3,T4,T10,T11,T2,T20");
+  assert("standard sort complete first",ids(std.sortStandardRows(S.rows,{key:"status",reverse:true}))==="T2,T20,T3,T4,T10,T11");
+  assert("standard sort Crown missing first",ids(std.sortStandardRows(S.rows,{key:"Crown",reverse:false}))==="T3,T4,T11,T2,T10,T20");
+  assert("standard sort Crown present first",ids(std.sortStandardRows(S.rows,{key:"Crown",reverse:true}))==="T2,T10,T20,T3,T4,T11");
+  ["Tag","Whole view","Trunk base","Crown","Defect 1","Defect 2"].forEach(n=>{
+    let s=std.toggleStandardSort({key:"id",reverse:false},n);
+    const first=std.sortStandardRows(S.rows,s);
+    const missingN=S.rows.filter(r=>!r.present[n]).length;
+    assert("standard sort "+n+" missing first",first.slice(0,missingN).every(r=>!r.present[n]) && first.slice(missingN).every(r=>r.present[n]));
+    s=std.toggleStandardSort(s,n);
+    const second=std.sortStandardRows(S.rows,s);
+    assert("standard sort "+n+" second click present first",second.slice(0,S.rows.length-missingN).every(r=>r.present[n]) && second.slice(S.rows.length-missingN).every(r=>!r.present[n]));
+  });
+  const exp=std.standardExportRows(S,{key:"Trunk base",reverse:false});
+  assert("standard export columns",JSON.stringify(exp[0])===JSON.stringify(["樹號","Tag","Whole view","Trunk base","Crown","Defect 1","Defect 2","狀態"]));
+  assert("standard export follows sort",exp.slice(1).map(r=>r[0]).join(",")==="T4,T10,T11,T2,T3,T20" &&
+    exp.find(r=>r[0]==="T2").slice(1).join(",")==="✓,✓,✓,✓,Dead twigs,Leaning,齊",JSON.stringify(exp));
+
+  // Dedicated defect-photo coverage
+  {
+    const Q=parsePhotos([
+      all("T41"),
+      "T42_Z unknown defect.jpg",all("T42"),"T42_Cavity on trunk, Dead twigs.jpg","T42_Dead branch.jpg",
+      all("T43"),"T43_Dead branch.jpg"
+    ].join(String.fromCharCode(10)),false,true);
+    const D=std.buildStandardCheck(parseTrees(["T41","T42","T43"].join(String.fromCharCode(10)),false),Q,true);
+    const [a,b,c]=D.rows;
+    assert("standard: no defect photos flags Defect 1 and Defect 2",!a.complete && a.status==="欠 Defect 1、Defect 2",JSON.stringify(a));
+    assert("standard: one defect photo flags missing Defect 2",!c.complete && c.status==="欠 Defect 2",JSON.stringify(c));
+    assert("standard: first two defect photos in matrix order",b.complete && D.complete===1 &&
+      b.defects["Defect 1"]==="Z unknown defect" && b.defects["Defect 2"]==="Cavity on trunk, Dead twigs",JSON.stringify(b));
+    assert("standard: defect missing counts",D.missingByAngle["Defect 1"]===1 && D.missingByAngle["Defect 2"]===2);
+    ["Defect 1","Defect 2"].forEach(n=>{
+      const expected=n==="Defect 1"?"T41,T42,T43":"T41,T43,T42";
+      const reversed=n==="Defect 1"?"T42,T43,T41":"T42,T41,T43";
+      assert("standard sort "+n+" missing first exact",ids(std.sortStandardRows(D.rows,{key:n,reverse:false}))===expected);
+      assert("standard sort "+n+" present first exact",ids(std.sortStandardRows(D.rows,{key:n,reverse:true}))===reversed);
+    });
+    const E=std.standardExportRows(D,{key:"Defect 2",reverse:true});
+    assert("standard export defects in sorted order",E.slice(1).map(r=>r[0]).join(",")==="T42,T41,T43" &&
+      E[1][5]==="Z unknown defect" && E[1][6]==="Cavity on trunk, Dead twigs" &&
+      E[2][5]==="—" && E[2][6]==="—" && E[3][6]==="—",JSON.stringify(E));
+    assert("existing 1↔2 still allows one defect photo",treeIsIncompletePhotos("T43",Q)===false);
+  }
+
+  // Run through UI handlers with a minimal DOM; ignore hidden C and old P filters.
+  const originalDoc=context.document;
+  const elements={};
+  const element=id=>{
+    if(!elements[id]){
+      const classes=new Set();
+      elements[id]={id,value:"",checked:false,innerHTML:"",style:{},textContent:"",dataset:{},querySelector:()=>null,
+        querySelectorAll:()=>[],classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),toggle(){},contains:c=>classes.has(c)}};
+    }
+    return elements[id];
+  };
+  element("modeStd").checked=true;
+  element("onlyFromA").checked=true;
+  element("filterJunk").checked=true;
+  element("filterNoP").checked=true;
+  element("filterIncomplete").checked=true;
+  element("listA").value="T2\nT3\nT10";
+  element("listB").value=photos;
+  Object.defineProperty(element("listC"),"value",{get(){throw new Error("C must not be read");}});
+  let exported=null;
+  try{
+    context.Blob=Blob;
+    context.document={...originalDoc,getElementById:element,querySelector:()=>null,querySelectorAll:()=>[]};
+    vm.runInContext("syncModeUI();run();",context);
+    assert("standard UI hides C",element("cardC").style.display==="none" && element("viewFilters").classList.contains("on")===false);
+    const table=element("p-standard").innerHTML;
+    assert("standard UI shows only standard columns",table.includes("標準四張 + Defect 1／2 齊唔齊") && table.includes('data-std-sort="Defect 1"') && table.includes('data-std-sort="Defect 2"') && !table.includes("row-nop") &&
+      (table.match(/<th /g)||[]).length===8,table);
+    assert("standard UI green and orange cells",table.includes('class="cell-ok"') && table.includes('class="cell-no"'));
+    context.clickStandardSort("Crown");
+    assert("standard UI header click selects missing first",element("p-standard").innerHTML.includes('value="Crown|0" selected'));
+    context.clickStandardSort("Crown");
+    assert("standard UI second click reverses",element("p-standard").innerHTML.includes('value="Crown|1" selected'));
+    context.setStandardSort("status|0");
+    vm.runInContext(`(function(){globalThis.__oldBuild=buildXlsxBytes;globalThis.__oldDownload=downloadBlob;})()`,context);
+    context.__captureExport=sheets=>{exported=sheets;};
+    vm.runInContext("buildXlsxBytes=function(s){__captureExport(s);return [];};downloadBlob=function(){};exportExcel();",context);
+    assert("standard UI export matches current sort",exported && exported.length===1 &&
+      exported[0].rows.slice(1).map(r=>r[0]).join(",")==="T3,T10,T2",JSON.stringify(exported));
+    element("modeStd").checked=false;
+    element("mode12").checked=true;
+    vm.runInContext("syncModeUI();",context);
+    assert("switching back restores C input",element("cardC").style.display==="");
+  }finally{
+    vm.runInContext("if(globalThis.__oldBuild){buildXlsxBytes=__oldBuild;downloadBlob=__oldDownload;}last=null;",context);
+    context.document=originalDoc;
+  }
+}
+
 if (failed) {
   console.log("\n" + failed + " failed");
   process.exit(1);
